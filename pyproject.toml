@@ -16,7 +16,17 @@ dependencies = [
     "python-dotenv>=1.2.2",
     "yt-dlp>=2024.0.0",
     "psycopg2-binary>=2.9",
+    "torch>=2.4",
 ]
 
-[tool.uv]
-dev-dependencies = []
+[dependency-groups]
+dev = []
+
+# Linux（Docker 容器）只裝 CPU 版 PyTorch，避免下載數 GB 的 NVIDIA CUDA 套件
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]

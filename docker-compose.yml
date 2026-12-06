@@ -1,4 +1,5 @@
-version: "3.9"
+# 啟動整套系統：docker compose up -d --build   → 開啟 http://localhost:8001
+# 只啟動資料庫（本機用 uv 跑後端時）：docker compose up -d db
 services:
   db:
     image: postgres:16-alpine
@@ -15,5 +16,22 @@ services:
       interval: 5s
       retries: 10
 
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - path: .env          # ANTHROPIC_API_KEY、WINDY_API_KEY（沒有此檔也能啟動）
+        required: false
+    environment:
+      DATABASE_URL: postgresql://ansin:ansin_dev@db:5432/ansin
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./backend/uploads:/app/backend/uploads   # 志工上傳的影片
+      - model_cache:/models                       # CLIP/CLAP 模型（約 2.8 GB，只下載一次）
+
 volumes:
   postgres_data:
+  model_cache:

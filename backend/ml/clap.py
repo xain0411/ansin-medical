@@ -151,6 +151,10 @@ def run_clap_analysis(audio_np, audio_keywords: list) -> dict:
             audio_emb = _clap_model.get_audio_features(**inputs_audio)
             text_emb  = _clap_model.get_text_features(**inputs_text)
 
+        # transformers 5.x 回傳 BaseModelOutputWithPooling，向量在 pooler_output
+        audio_emb = getattr(audio_emb, "pooler_output", audio_emb)
+        text_emb  = getattr(text_emb,  "pooler_output", text_emb)
+
         audio_emb = F.normalize(audio_emb, dim=-1)
         text_emb  = F.normalize(text_emb,  dim=-1)
         sims = (audio_emb @ text_emb.T).squeeze(0).cpu().numpy()

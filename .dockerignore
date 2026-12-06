@@ -1,0 +1,14 @@
+.git
+.venv
+.worktrees
+.claude
+.env
+**/__pycache__
+backend/uploads
+data
+docs
+RAG資料庫
+*.pdf
+*.mp4
+*.mov
+*.txt

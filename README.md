@@ -183,6 +183,32 @@ ansin-medical/
 
 ## 啟動說明
 
+### 方式一：全部用 Docker（推薦，Windows / macOS / Linux 相同）
+
+只需要安裝 **Docker Desktop**（Linux 用 Docker Engine），不用裝 Python 或 uv。
+
+```bash
+# （選用）在專案根目錄建立 .env，填入 ANTHROPIC_API_KEY / WINDY_API_KEY；沒有也能啟動
+# 啟動資料庫 + 後端（首次會 build 映像檔，約數分鐘）
+docker compose up -d --build
+```
+
+```
+http://localhost:8001
+```
+
+```bash
+docker compose logs -f backend   # 查看後端日誌
+docker compose down              # 關閉（資料與模型快取保留在 Docker volume）
+docker compose down -v           # 關閉並刪除資料庫與模型快取（重置示範資料）
+```
+
+> CLIP / CLAP 模型（約 2.8 GB）首次啟動時下載到 Docker volume `model_cache`，之後重啟不會重新下載。容器內 PyTorch 為 CPU 版。
+
+---
+
+### 方式二：本機用 uv 執行後端（開發用）
+
 > **只需要一個終端機視窗。** PostgreSQL 以 `-d` 背景模式運行，FastAPI 同時提供前端靜態檔案。
 
 ### `.env` 設定
@@ -199,7 +225,7 @@ ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxx   # 需要 Claude AI 功能時填入
 
 ---
 
-### Windows
+#### Windows
 
 ```cmd
 # 1. 安裝 uv（僅首次）
@@ -226,7 +252,7 @@ docker compose down
 
 ---
 
-### Linux / macOS
+#### Linux / macOS
 
 ```bash
 # 1. 安裝 uv（僅首次）
