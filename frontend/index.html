@@ -1710,14 +1710,20 @@
   </div>
 
   <script src="/static/js/api.js"></script>
-  <script src="/static/js/app.js?v=20"></script>
+  <script src="/static/js/app.js?v=21"></script>
   <script src="/static/js/features.js?v=5"></script>
 
-  <!-- Google Maps JavaScript API -->
-  <script
-    src="https://maps.googleapis.com/maps/api/js?key=AIzaSyA_G5S_jQxEPO0RQrI0NfDAaDoHPp74Uwk&libraries=places&callback=initGoogleMap&loading=async"
-    async defer>
-    </script>
+  <!-- Google Maps JavaScript API（金鑰由後端從 .env 的 GOOGLE_MAPS_API_KEY 提供）-->
+  <script>
+    fetch('/api/config/maps-key').then(r => r.json()).then(({ key }) => {
+      if (!key) { console.warn('未設定 GOOGLE_MAPS_API_KEY，地圖不會載入'); return; }
+      window.GOOGLE_MAPS_KEY = key;
+      const s = document.createElement('script');
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&libraries=places&callback=initGoogleMap&loading=async`;
+      s.async = true;
+      document.head.appendChild(s);
+    });
+  </script>
 
   <!-- ══ EMDR 眼動減敏全螢幕覆層 ═══════════════════════════════ -->
   <div id="emdrOverlay" style="display:none;position:fixed;inset:0;z-index:9999;

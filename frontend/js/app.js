@@ -858,7 +858,7 @@ window.initGoogleMap = function () {
               // Fallback：Places API (New) REST，加入 photos 欄位
               const res = await fetch(`https://places.googleapis.com/v1/places/${placeId}?languageCode=zh-TW`, {
                 headers: {
-                  'X-Goog-Api-Key': 'AIzaSyA_G5S_jQxEPO0RQrI0NfDAaDoHPp74Uwk',
+                  'X-Goog-Api-Key': window.GOOGLE_MAPS_KEY,
                   'X-Goog-FieldMask': 'id,displayName,formattedAddress,websiteUri,photos'
                 }
               });
@@ -870,7 +870,7 @@ window.initGoogleMap = function () {
                 const uri = data.websiteUri || '';
                 const photo = data.photos?.[0];
                 const photoUrl = photo
-                  ? `https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=400&key=AIzaSyA_G5S_jQxEPO0RQrI0NfDAaDoHPp74Uwk`
+                  ? `https://places.googleapis.com/v1/${photo.name}/media?maxWidthPx=400&key=${window.GOOGLE_MAPS_KEY}`
                   : null;
                 openPlaceInfoWindow(name, addr, uri, photoUrl, e.latLng);
                 showMissingPopup(name, e.latLng);

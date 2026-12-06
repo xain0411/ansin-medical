@@ -22,7 +22,7 @@ services:
       db:
         condition: service_healthy
     env_file:
-      - path: .env          # OPENAI_API_KEY、WINDY_API_KEY（沒有此檔也能啟動）
+      - path: .env          # OPENAI_API_KEY、GOOGLE_MAPS_API_KEY、WINDY_API_KEY（沒有此檔也能啟動）
         required: false
     environment:
       DATABASE_URL: postgresql://ansin:ansin_dev@db:5432/ansin

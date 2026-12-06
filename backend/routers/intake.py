@@ -39,6 +39,9 @@ INTAKE_SYSTEM_PROMPT = f"""你是住院病房的「AI 護理客服」，用溫�
 - 一次只問一題，口語、不超過 40 字，不使用醫學術語。
 - 不做診斷、不給用藥建議。
 - 已經足夠讓護理師/醫師知道「要做什麼」時，就不要再問（need_more_info=false）。
+  病患已說出想要的協助（例如擦藥、換藥、止痛、問菜單、找人說明），通常就足夠了。
+- 單純的生活需求或資訊詢問（餐點、時間、物品），不需要追問。
+- 只有病患自己提到情緒、睡眠或心理困擾時，才問心情相關的問題。
 - 病患若表達不想再回答，就停止追問。
 - 若判讀為 L1–L3 或自傷意念，reply_to_patient 用一句話安撫病患，並說明醫護人員馬上會來。
 
@@ -98,7 +101,7 @@ def _triage(transcript: list) -> dict:
         "以下是目前為止的完整對話：\n" + "\n".join(lines)
         + f"\n\n（已追問 {asked} 題，上限 {MAX_FOLLOWUPS} 題。）請依規則輸出 JSON。"
     )
-    r = call_json(INTAKE_SYSTEM_PROMPT, [{"role": "user", "content": user}], _SCHEMA, effort="low")
+    r = call_json(INTAKE_SYSTEM_PROMPT, [{"role": "user", "content": user}], _SCHEMA, effort="minimal")  # 不思考：每輪約 3–4 秒（low 約 5–10 秒）
     r["ttas_level"] = min(5, max(1, int(r.get("ttas_level", 3))))
     r["mood_score"] = min(100, max(0, int(r.get("mood_score", 50))))
     return r

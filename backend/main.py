@@ -89,3 +89,9 @@ app.include_router(video.router)
 app.include_router(intake.router)
 app.include_router(summary.router)
 app.include_router(mood.router)
+
+
+@app.get("/api/config/maps-key")
+def maps_key():
+    """瀏覽器載入 Google 地圖用的金鑰（本來就會出現在前端，請在 Google Cloud 限制可用網址）。"""
+    return {"key": os.getenv("GOOGLE_MAPS_API_KEY", "")}

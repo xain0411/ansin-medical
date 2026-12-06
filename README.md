@@ -227,6 +227,7 @@ DATABASE_URL=postgresql://ansin:ansin_dev@localhost:5432/ansin
 WINDY_API_KEY=（已填入）
 OPENAI_API_KEY=sk-xxxxxxxxxx          # 需要 AI 功能時填入
 OPENAI_MODEL=gpt-5-mini               # 選用：使用的 OpenAI 模型
+GOOGLE_MAPS_API_KEY=AIza...            # 任意視界地圖（需啟用 Maps JavaScript API 與 Places API (New)）
 SUMMARY_HOUR=7                         # 選用：每天產生查房摘要的時間（小時）
 ```
 
