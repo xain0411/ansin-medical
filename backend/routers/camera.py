@@ -121,46 +121,12 @@ async def _fetch_full_cam_list() -> list:
         return _full_cam_list
 
 
-@router.get("/api/map/pins")
-def get_map_pins():
-    try:
-        import fake_db as fdb
-        return {"pins": fdb.MAP_PINS}
-    except Exception:
-        return {"pins": []}
-
-
-@router.get("/api/map/pins/{pin_id}")
-def get_pin_detail(pin_id: str):
-    try:
-        import fake_db as fdb
-        pin = next((p for p in fdb.MAP_PINS if p["id"] == pin_id), None)
-    except Exception:
-        pin = None
-    if not pin:
-        raise HTTPException(404, "地標不存在")
-    return pin
 
 
 @router.get("/api/therapeutic-channels")
 def get_therapeutic_channels():
     return {"channels": THERAPEUTIC_CHANNELS, "total": len(THERAPEUTIC_CHANNELS)}
 
-
-@router.get("/api/twipcam/nearby")
-async def get_nearby_cameras(lat: float = 25.0330, lon: float = 121.5654, limit: int = 20):
-    try:
-        all_cams = await _fetch_full_cam_list()
-        cams_with_dist = []
-        for cam in all_cams:
-            if cam.get("lat") and cam.get("lon"):
-                dist = _haversine_km(lat, lon, cam["lat"], cam["lon"])
-                cams_with_dist.append({**cam, "_dist_km": dist})
-        cams_with_dist.sort(key=lambda c: c["_dist_km"])
-        result = cams_with_dist[:limit]
-        return {"cameras": result, "total": len(result)}
-    except Exception as e:
-        raise HTTPException(502, f"Twipcam API 無回應：{e}")
 
 
 @router.get("/api/twipcam/presets")
@@ -282,30 +248,6 @@ async def get_windy_webcams(lat: Optional[float] = None, lon: Optional[float] = 
     print(f"[WINDY] 共載入 {len(all_cameras)} 個景觀攝影機")
     return {"cameras": all_cameras}
 
-
-@router.get("/api/windy/debug")
-async def windy_debug():
-    if not WINDY_API_KEY:
-        return {"error": "no key"}
-    tests = [
-        ("nearby_query", "https://api.windy.com/webcams/api/v3/webcams",
-         {"nearby": "35.6762,139.6503,80", "limit": 3, "include": "location,player"}),
-        ("nearby_path",  "https://api.windy.com/webcams/api/v3/webcams/nearby/35.6762/139.6503/80",
-         {"limit": 3, "include": "location,player"}),
-        ("list_all",     "https://api.windy.com/webcams/api/v3/webcams",
-         {"limit": 3, "include": "location,player"}),
-    ]
-    results = {}
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        for name, url, params in tests:
-            try:
-                resp = await client.get(url, headers={"x-windy-api-key": WINDY_API_KEY}, params=params)
-                ct = resp.headers.get("content-type", "")
-                results[name] = {"status": resp.status_code,
-                                 "body": resp.json() if "json" in ct else resp.text[:300]}
-            except Exception as e:
-                results[name] = {"error": str(e)}
-    return results
 
 
 @router.get("/api/cam-proxy/{cam_id}")

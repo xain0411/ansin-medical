@@ -1,6 +1,6 @@
 # 以病患為中心的智慧住院助理系統 — AI Prompt 總覽
 
-所有 Claude API 呼叫均使用模型 **`claude-haiku-4-5-20251001`**
+第 1–5 節（原有功能）使用模型 **`claude-haiku-4-5-20251001`**；第 6–7 節（demo 新功能）使用 `LLM_MODEL` 環境變數指定的模型（預設 **`claude-opus-5-5`**），並以 JSON Schema 結構化輸出。
 
 ---
 
@@ -86,7 +86,7 @@ NRS + BSRS 路由規則：
 
 ---
 
-## 2. 護理師回覆草稿（`/api/nurse/suggest`）
+## 2. 護理師回覆草稿（`/api/nurse/ai-suggest`）
 
 **角色：** 護理師助理 AI
 
@@ -201,25 +201,7 @@ NRS + BSRS 路由規則：
 
 ---
 
-## 5. 科別智慧分診（`/api/smart-route`）
-
-**System Prompt：**
-```
-你是台灣醫院的智慧分診助理。根據病患描述的症狀，
-只需回答最適合的科別名稱（如「內科」「骨科」「外科」等），
-不要加任何其他解釋，只輸出科別名稱。
-```
-
-**User message：**
-```
-{req.raw_text}  ← 病患原始描述
-```
-
-**Max tokens：** 80
-
----
-
-## 6. 同理心溫暖轉譯（`/api/llm/empathy-rewrite`）
+## 5. 同理心溫暖轉譯（`/api/llm/empathy-rewrite`）
 
 **角色：** 醫院溫暖溝通助理
 
@@ -240,6 +222,32 @@ NRS + BSRS 路由規則：
 ```
 
 **Max tokens：** 512
+
+---
+
+## 6. AI 客服多輪追問（`/api/intake/message`）
+
+**System Prompt：** 見 [`backend/routers/intake.py`](backend/routers/intake.py) 的 `INTAKE_SYSTEM_PROMPT`。沿用第 1 節的 TTAS 評估框架，另加追問原則：
+
+- 每輪讀完整段對話後重新判讀急迫度
+- L4/L5 且資訊不足時，一次只追問一題（不超過 40 字、不用術語、不診斷、不給用藥建議），最多 4 題
+- 判讀為 L1–L3 或自傷意念時，用一句話安撫並告知醫護人員馬上會來
+
+**輸出欄位：** TTAS 欄位 ＋ `need_more_info`、`reply_to_patient`、`needs_summary`（給醫護的需求整理）、`mood_score`（0–100）、`mood_label`
+
+**Effort：** low
+
+---
+
+## 7. 查房前 24 小時摘要（`/api/summaries/generate`、每日 07:00 排程）
+
+**System Prompt：** 見 [`backend/routers/summary.py`](backend/routers/summary.py) 的 `SUMMARY_SYSTEM_PROMPT`。只根據提供的資料、不推測不診斷，每條 30 字內。
+
+**輸入：** 病患 24 小時內的留言（含 TTAS 等級、是否已回覆）、情緒紀錄、GAD-7 分數
+
+**輸出欄位：** `headline`、`needs`、`symptoms`、`questions`、`pending`、`mood`
+
+**Effort：** medium
 
 ---
 

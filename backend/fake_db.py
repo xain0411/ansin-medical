@@ -169,61 +169,20 @@ MESSAGES: List[dict] = [
      "audit_log": []},
 ]
 
-# ── 待回覆病患清單（醫生端）─────────────────────────
-# 503-B、510-C、504-A 共享同一照護團隊
-_CT_TAIPEI_ORTHO = {"attending": {"id": "doctor_004", "name": "王主治醫師", "dept": "骨科"},
-                    "resident":  {"id": "doctor_001", "name": "林醫師",     "dept": "骨科"},
-                    "nurse":     {"id": "nurse_001",  "name": "李護理師"}}
-_CT_503B = _CT_TAIPEI_ORTHO
-_CT_510C = _CT_TAIPEI_ORTHO
-_CT_504A = _CT_TAIPEI_ORTHO
-_CT_506B = {"attending": {"id": "doctor_002", "name": "陳醫師",     "dept": "外科"},
-            "resident":  {"id": "doctor_002", "name": "陳醫師",     "dept": "外科"},
-            "nurse":     {"id": "nurse_002",  "name": "王護理師"}}
-_CT_509C = {"attending": {"id": "doctor_003", "name": "李醫師",     "dept": "骨科"},
-            "resident":  {"id": "doctor_003", "name": "李醫師",     "dept": "骨科"},
-            "nurse":     {"id": "nurse_001",  "name": "李護理師"}}
-
-PENDING_PATIENTS = [
-    # L2 → 主治醫師（王主治 doctor_004）DEMO 預設訊息
-    {"bed": "503-B", "patient_name": "王小明",  "latest_emotion": "難過",   "unread": 1, "hospital": "台北總院", "timestamp": "2026/3/26 12:05", "latest_ttas_level": 2, "latest_route": "attending", "latest_message": "醫生我骨盆很痛，呼吸也有點喘",                 "care_team": _CT_503B},
-    # L3 → 住院醫師（林醫師 doctor_001）
-    {"bed": "504-A", "patient_name": "陳美玲",  "latest_emotion": "難過",   "unread": 1, "hospital": "台北總院", "timestamp": "2026/1/2 10:49",  "latest_ttas_level": 3, "latest_route": "resident",  "latest_message": "發炎的情況有沒有好轉？我還是覺得很不舒服",     "care_team": _CT_504A},
-    # L3 護理技術 → 護理師
-    {"bed": "506-B", "patient_name": "李志強",  "latest_emotion": "有問題", "unread": 2, "hospital": "台中分院", "timestamp": "2026/1/1 08:20",  "latest_ttas_level": 3, "latest_route": "nurse",     "latest_message": "換藥時間到了，護理師可以來幫我換嗎？",         "care_team": _CT_506B},
-    # L4 → 護理師
-    {"bed": "509-C", "patient_name": "黃淑芬",  "latest_emotion": "焦慮",   "unread": 1, "hospital": "高雄分院", "timestamp": "2025/12/30 14:10", "latest_ttas_level": 4, "latest_route": "nurse",     "latest_message": "我想要多一條毯子，有點冷",                     "care_team": _CT_509C},
-]
-DONE_PATIENTS = [
-    {"bed": "510-C", "patient_name": "林俊宏",  "latest_emotion": "難過", "unread": 0, "hospital": "台北總院", "timestamp": "2025/12/29 16:45", "latest_ttas_level": 2, "latest_route": "attending", "latest_message": "我胸口很悶，呼吸有點喘，請醫師來評估", "care_team": _CT_510C},
-    {"bed": "503-A", "patient_name": "趙雅婷", "latest_emotion": "開心", "unread": 0, "hospital": "台北總院", "timestamp": "2026/1/3 10:00"},
-    {"bed": "506-C", "patient_name": "吳建志", "latest_emotion": "開心", "unread": 0, "hospital": "台中分院", "timestamp": "2026/1/1 11:30"},
-]
-
-# ── 地圖景點（任意視界）──────────────────────────────
-MAP_PINS = [
-    {"id": "pin_101",    "name": "台北101附近", "lat": 25.034, "lng": 121.565, "has_video": True,  "type": "gov"},
-    {"id": "pin_forest", "name": "大安森林公園", "lat": 25.029, "lng": 121.535, "has_video": True,  "type": "crowd"},
-    {"id": "pin_shilin", "name": "士林夜市",    "lat": 25.088, "lng": 121.524, "has_video": True,  "type": "crowd"},
-    {"id": "pin_zoo",    "name": "韓國 Minimal Zoo", "lat": 25.010, "lng": 121.510, "has_video": False, "type": "none"},
-]
-
 # ── 群眾任務列表 ──────────────────────────────────────
 CROWD_TASKS = [
-    # task_type: "prescription" = 視覺處方任務（需醫生審核）
-    #            "general"      = 一般志工任務（直接完成）
     {"id": "task_001", "location": "韓國 Minimal Zoo", "description": "企鵝在冰上的動態影像，要有行進感",
-     "points": 350, "bonus": True,  "requested_by": "503-B號病房", "status": "open", "task_type": "prescription"},
+     "points": 350, "bonus": True,  "requested_by": "503-B號病房", "status": "open", "task_type": "general"},
     {"id": "task_002", "location": "花蓮七星潭",       "description": "海浪拍打礫石灘的聲音與畫面",
-     "points": 280, "bonus": True,  "requested_by": "504-A號病房", "status": "open", "task_type": "prescription"},
+     "points": 280, "bonus": True,  "requested_by": "504-A號病房", "status": "open", "task_type": "general"},
     {"id": "task_003", "location": "陽明山竹子湖",     "description": "海芋花田步道行走影片",
      "points": 150, "bonus": False, "requested_by": "506-B號病房", "status": "open", "task_type": "general"},
     {"id": "task_004", "location": "台北信義區夜景",   "description": "101附近夜間街景，含人群活動",
      "points": 120, "bonus": False, "requested_by": "509-C號病房", "status": "open", "task_type": "general"},
     # ── 已完成任務（Demo：病患可觀看並評分）──────────────
     {"id": "task_demo_01", "location": "大安森林公園", "description": "公園春日花海步道，清晨鳥鳴聲",
-     "points": 280, "bonus": True, "requested_by": "503-B號病房", "status": "adopted",
-     "task_type": "prescription",
+     "points": 280, "bonus": True, "requested_by": "503-B號病房", "status": "completed",
+     "task_type": "general",
      "video_url": "https://www.w3schools.com/html/mov_bbb.mp4",
      "lat": 25.029, "lng": 121.535, "uploader_id": "crowd_001"},
     {"id": "task_demo_02", "location": "士林夜市",     "description": "夜市人潮與小吃攤的熱鬧場景",
@@ -231,13 +190,6 @@ CROWD_TASKS = [
      "task_type": "general",
      "video_url": "https://www.w3schools.com/html/mov_bbb.mp4",
      "lat": 25.088, "lng": 121.524, "uploader_id": "crowd_002"},
-    # ── Demo：待醫生審核的視覺處方影片 ──────────────────
-    {"id": "task_demo_03", "location": "淡水老街",     "description": "夕陽下的淡水河景與老街人文",
-     "points": 200, "bonus": False, "requested_by": "503-B號病房", "status": "review",
-     "task_type": "prescription",
-     "video_url": "https://www.w3schools.com/html/mov_bbb.mp4",
-     "lat": 25.170, "lng": 121.438, "uploader_id": "crowd_001",
-     "patient_id": "patient_503B", "doctor_id": "doctor_001"},
 ]
 
 # ── 群眾貢獻統計 ──────────────────────────────────────

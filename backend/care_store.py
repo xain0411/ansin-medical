@@ -51,13 +51,6 @@ def update_intake(session_id: int, **fields) -> None:
         )
 
 
-def intakes_since(patient_id: str, since: datetime) -> list[dict]:
-    return _rows(
-        "SELECT * FROM intake_sessions WHERE patient_id=%s AND created_at>=%s ORDER BY created_at",
-        (patient_id, since),
-    )
-
-
 # ── 2. 24 小時需求摘要 ──────────────────────────────────
 
 def add_summary(doctor_id: str, patient_id: str, bed: str, patient_name: str,

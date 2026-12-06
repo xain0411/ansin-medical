@@ -17,10 +17,9 @@ from backend import state
 from backend.ws_manager import ws_mgr
 from backend.models import (
     PatientMessage, TriageRequest, NurseSeenRequest,
-    DoctorReply, EtaNoticeRequest, StarToggleRequest,
-    PrescriptionRequest, PrescriptionReviewRequest,
+    DoctorReply, EtaNoticeRequest,
     AIReplyRequest, EmotionAlertIn,
-    LLMRecommendDeptRequest, LLMRewriteRequest, EmpathyRewriteRequest,
+    EmpathyRewriteRequest,
 )
 
 router = APIRouter()
@@ -133,15 +132,6 @@ async def websocket_endpoint(websocket: WebSocket, user_id: str):
 # ════════════════════════════════════════════════
 # 病患端
 # ════════════════════════════════════════════════
-
-@router.get("/api/doctors")
-def get_doctors():
-    try:
-        users = db.get_all_users()
-    except Exception:
-        import fake_db as fdb
-        users = fdb.USERS
-    return {"doctors": [u for u in users.values() if u.get("role") == "doctor"]}
 
 
 @router.get("/api/patient/care-team")
@@ -369,44 +359,10 @@ def get_nurse_messages(hospital: Optional[str] = None):
     return {"messages": sorted(msgs, key=lambda x: (x.get("ttas_level") if x.get("ttas_level") is not None else 4, x.get("timestamp") or ""))}
 
 
-@router.get("/api/doctor/messages/resident")
-def get_resident_messages(hospital: Optional[str] = None):
-    try:
-        msgs = db.get_queue("resident")
-    except Exception:
-        import fake_db as fdb
-        msgs = list(fdb.RESIDENT_QUEUE)
-    if hospital:
-        try:
-            def _gh(pid): return (db.get_user(pid) or {}).get("hospital", "")
-        except Exception:
-            import fake_db as fdb
-            def _gh(pid): return fdb.USERS.get(pid, {}).get("hospital", "")
-        msgs = [m for m in msgs if _gh(m.get("patient_id", "")) == hospital]
-    return {"messages": sorted(msgs, key=lambda x: (x.get("ttas_level") if x.get("ttas_level") is not None else 4, x.get("timestamp") or ""))}
-
-
-@router.get("/api/doctor/messages/attending")
-def get_attending_messages(hospital: Optional[str] = None):
-    try:
-        msgs = db.get_queue("attending")
-    except Exception:
-        import fake_db as fdb
-        msgs = list(fdb.ATTENDING_QUEUE)
-    if hospital:
-        try:
-            def _gh2(pid): return (db.get_user(pid) or {}).get("hospital", "")
-        except Exception:
-            import fake_db as fdb
-            def _gh2(pid): return fdb.USERS.get(pid, {}).get("hospital", "")
-        msgs = [m for m in msgs if _gh2(m.get("patient_id", "")) == hospital]
-    return {"messages": sorted(msgs, key=lambda x: (x.get("ttas_level") if x.get("ttas_level") is not None else 4, x.get("timestamp") or ""))}
 
 
 @router.post("/api/nurse/seen")
 def nurse_mark_seen(req: NurseSeenRequest):
-    _n = _dt.now()
-    ts = f"{_n.year}/{_n.month}/{_n.day} {_n.hour:02d}:{_n.minute:02d}"
     try:
         db.update_message_extra(req.message_id, nurse_seen=True)
     except Exception:
@@ -490,7 +446,6 @@ async def nurse_reply(body: dict):
         nurse_name = fdb.USERS.get(nurse_id, {}).get("name", "護理師")
 
     try:
-        msgs = db.get_messages_by_bed("")
         msg = next((m for m in db.get_all_messages() if m["id"] == msg_id), None)
         if not msg:
             raise HTTPException(404, "訊息不存在")
@@ -537,6 +492,10 @@ async def nurse_reply(body: dict):
 def get_pending_patients(hospital: Optional[str] = None,
                          doctor_type: Optional[str] = None,
                          doctor_id: Optional[str] = None):
+    try:
+        state.rebuild_patient_lists()  # 以資料庫為準，重啟前後結果一致
+    except Exception:
+        pass  # 資料庫不可用時沿用記憶體中的清單
     pending = list(state.PENDING_PATIENTS)
     done    = list(state.DONE_PATIENTS)
     if doctor_id:
@@ -566,15 +525,6 @@ def get_pending_patients(hospital: Optional[str] = None,
                   "urgent_cases": urgent},
     }
 
-
-@router.post("/api/doctor/pending/{bed}/star")
-def toggle_patient_star(bed: str, req: StarToggleRequest):
-    patient = (next((p for p in state.PENDING_PATIENTS if p["bed"] == bed), None)
-               or next((p for p in state.DONE_PATIENTS if p["bed"] == bed), None))
-    if not patient:
-        raise HTTPException(404, "找不到該病患")
-    patient["star_color"] = req.star_color
-    return {"success": True, "star_color": req.star_color}
 
 
 @router.get("/api/doctor/patient/{bed}")
@@ -613,137 +563,6 @@ def get_emotion_chart(bed: str):
         if new_avg > old_avg + 0.5:   trend = "improving"
         elif new_avg < old_avg - 0.5: trend = "declining"
     return {"bed": bed, "points": points, "trend": trend}
-
-
-_VISUAL_LABELS = {"nature": ("自然風景", "🌿"), "city": ("城市街景", "🏙️"),
-                  "hometown": ("家鄉風貌", "🏡"), "familiar": ("熟悉場所", "☕")}
-
-
-@router.post("/api/doctor/prescription")
-def create_prescription_route(req: PrescriptionRequest):
-    label, icon = _VISUAL_LABELS.get(req.visual_type, ("視覺療法", "🏥"))
-    _n = _dt.now()
-    ts = f"{_n.year}/{_n.month}/{_n.day} {_n.hour:02d}:{_n.minute:02d}"
-    try:
-        all_tasks = db.get_all_tasks()
-        task_id = f"rx_{len(all_tasks)+1:03d}"
-    except Exception:
-        import fake_db as fdb
-        task_id = f"rx_{len(fdb.CROWD_TASKS)+1:03d}"
-
-    new_task = {
-        "id": task_id, "location": req.location_hint or f"{label}（{req.bed}處方）",
-        "description": req.doctor_note or f"醫生為{req.bed}號病房開立視覺處方：{label}",
-        "points": 400, "bonus": True, "requested_by": f"{req.bed}號病房",
-        "status": "open", "task_type": "prescription",
-        "is_prescription": True, "visual_type": req.visual_type,
-        "visual_icon": icon, "doctor_note": req.doctor_note,
-    }
-    try:
-        db.create_task(task_id, "prescription",
-                       new_task["description"], "open", 400, extra=new_task)
-    except Exception:
-        import fake_db as fdb
-        fdb.CROWD_TASKS.append(new_task)
-        if not hasattr(fdb, "PRESCRIPTIONS"):
-            fdb.PRESCRIPTIONS = []
-        fdb.PRESCRIPTIONS.append({"id": task_id, "bed": req.bed,
-                                   "patient_name": req.patient_name,
-                                   "visual_type": req.visual_type,
-                                   "visual_label": label, "visual_icon": icon,
-                                   "location_hint": req.location_hint,
-                                   "doctor_note": req.doctor_note,
-                                   "doctor_id": req.doctor_id,
-                                   "timestamp": ts, "status": "pending",
-                                   "task_id": task_id})
-
-    try:
-        patient_user = next(
-            (u for u in db.get_all_users().values()
-             if u.get("role") == "patient" and u.get("bed") == req.bed),
-            None,
-        )
-        pid = patient_user["id"] if patient_user else ""
-        db.create_prescription(
-            patient_id=pid, doctor_id=req.doctor_id or "",
-            visual_type=req.visual_type, description=req.doctor_note,
-            task_id=task_id, created_at=ts,
-            extra={"bed": req.bed, "patient_name": req.patient_name,
-                   "visual_label": label, "visual_icon": icon,
-                   "location_hint": req.location_hint, "status": "pending"},
-        )
-    except Exception:
-        pass
-    return {"success": True, "task_id": task_id, "task": new_task}
-
-
-@router.get("/api/patient/{patient_id}/prescriptions")
-def get_patient_prescriptions(patient_id: str):
-    try:
-        user = db.get_user(patient_id) or {}
-        bed = user.get("bed", "")
-        rxs = db.get_prescriptions_by_bed(bed)
-    except Exception:
-        import fake_db as fdb
-        user = fdb.USERS.get(patient_id, {})
-        bed = user.get("bed", "")
-        rxs = [p for p in getattr(fdb, "PRESCRIPTIONS", []) if p.get("bed") == bed]
-    return {"prescriptions": rxs}
-
-
-@router.get("/api/doctor/prescription-reviews")
-def get_prescription_reviews():
-    try:
-        tasks = [t for t in db.get_all_tasks()
-                 if t.get("task_type") == "prescription"
-                 and t.get("status") == "review"
-                 and t.get("video_url")]
-    except Exception:
-        import fake_db as fdb
-        tasks = [t for t in fdb.CROWD_TASKS
-                 if t.get("task_type") == "prescription"
-                 and t.get("status") == "review"
-                 and t.get("video_url")]
-    return {"tasks": tasks}
-
-
-@router.post("/api/doctor/prescription-review")
-def review_prescription_video(req: PrescriptionReviewRequest):
-    try:
-        task = db.get_task(req.task_id)
-        if not task:
-            raise HTTPException(404, "任務不存在")
-        if task.get("task_type") != "prescription":
-            raise HTTPException(400, "此任務非視覺處方任務")
-        if req.action == "approve":
-            db.update_task(req.task_id, status="adopted")
-            new_status = "adopted"
-        elif req.action == "reject":
-            db.update_task(req.task_id, status="open",
-                           last_reject_reason=req.reject_reason or "未符合處方要求，請重新拍攝",
-                           video_url=None, uploader_id=None)
-            new_status = "open"
-        else:
-            raise HTTPException(400, "action 必須為 approve 或 reject")
-    except HTTPException:
-        raise
-    except Exception:
-        import fake_db as fdb
-        task = next((t for t in fdb.CROWD_TASKS if t["id"] == req.task_id), None)
-        if not task:
-            raise HTTPException(404, "任務不存在")
-        if req.action == "approve":
-            task["status"] = "adopted"
-            rx = next((p for p in getattr(fdb, "PRESCRIPTIONS", [])
-                        if p.get("task_id") == req.task_id), None)
-            if rx:
-                rx["status"] = "fulfilled"
-        elif req.action == "reject":
-            task["status"] = "open"
-            task["last_reject_reason"] = req.reject_reason or "未符合處方要求，請重新拍攝"
-            task.pop("video_url", None)
-        new_status = task["status"]
-    return {"success": True, "new_status": new_status}
 
 
 @router.post("/api/doctor/ai-preview")
@@ -875,6 +694,13 @@ async def mark_doctor_done(bed: str):
     pending_entry = next((p for p in state.PENDING_PATIENTS if p["bed"] == bed), None)
     if not pending_entry:
         raise HTTPException(404, "找不到該病床")
+    # 持久化：該床所有未回覆訊息標記為醫師已處理，重啟後重建清單時不會再出現
+    try:
+        for m in db.get_messages_by_bed(bed):
+            if not m.get("replied"):
+                db.update_message_extra(m["id"], doctor_done=True)
+    except Exception:
+        pass
     state.PENDING_PATIENTS[:] = [p for p in state.PENDING_PATIENTS if p["bed"] != bed]
     if not any(p["bed"] == bed for p in state.DONE_PATIENTS):
         state.DONE_PATIENTS.append({
@@ -976,46 +802,6 @@ def ack_emotion_alert(alert_id: str):
 # LLM 輔助端點
 # ════════════════════════════════════════════════
 
-@router.post("/api/llm/recommend-dept")
-def llm_recommend_dept(req: LLMRecommendDeptRequest):
-    _DEPT_MAP = {
-        "骨科": "doctor_003", "外科": "doctor_002", "內科": "doctor_001",
-        "神經科": "doctor_001", "心臟科": "doctor_001", "胸腔科": "doctor_001",
-        "腸胃科": "doctor_001", "泌尿科": "doctor_002", "皮膚科": "doctor_002",
-        "耳鼻喉科": "doctor_002", "眼科": "doctor_002",
-        "婦產科": "doctor_003", "精神科": "doctor_001",
-    }
-    try:
-        client = _anthropic.Anthropic()
-        resp = client.messages.create(
-            model="claude-haiku-4-5-20251001", max_tokens=80,
-            system="你是台灣醫院的智慧分診助理。根據病患描述的症狀，只需回答最適合的科別名稱，不要加任何其他解釋。",
-            messages=[{"role": "user", "content": req.raw_text}]
-        )
-        dept_raw = resp.content[0].text.strip().replace("科別：", "")
-        match = re.search(r'[一-龥]{2,5}科', dept_raw)
-        dept = match.group(0) if match else "內科"
-    except Exception:
-        text = req.raw_text
-        if any(k in text for k in ["骨", "關節", "扭", "斷", "腰"]):   dept = "骨科"
-        elif any(k in text for k in ["刀", "傷口", "手術"]):           dept = "外科"
-        elif any(k in text for k in ["頭暈", "頭痛", "昏"]):           dept = "神經科"
-        elif any(k in text for k in ["心", "胸悶", "心臟"]):           dept = "心臟科"
-        else:                                                           dept = "內科"
-    return {"department": dept, "doctor_id": _DEPT_MAP.get(dept, "doctor_001")}
-
-
-@router.post("/api/llm/rewrite")
-def llm_rewrite(req: LLMRewriteRequest):
-    rewrites = {
-        "頭暈": "關於您提到頭暈和不適的感覺，這是術後常見的恢復反應，不需要太擔心喔。我們已安排今天下午進一步檢查，請好好休息。💙",
-        "發燒": "您目前的體溫偏高是身體在對抗感染的正常反應，我們已調整用藥，請多補充水分並好好休息。💙",
-        "復健": "根據您目前的恢復狀況，可以開始輕度復健了！復健師明天會來說明注意事項，請放心。💙",
-    }
-    for kw, resp in rewrites.items():
-        if kw in req.raw_text:
-            return {"rewritten": resp}
-    return {"rewritten": f"感謝您的留言。關於您提到的狀況，{req.raw_text}——我們會密切關注您的恢復情況，有任何問題請隨時告訴我們。💙"}
 
 
 @router.post("/api/llm/empathy-rewrite")
@@ -1042,7 +828,7 @@ def llm_empathy_rewrite(req: EmpathyRewriteRequest):
             messages=[{"role": "user", "content": prompt}]
         )
         return {"success": True, "rewritten": message.content[0].text.strip()}
-    except Exception as e:
+    except Exception:
         return {"success": True,
                 "rewritten": f"您好！感謝您的告知。{req.raw_text} 請放心，我們會一直陪伴您。💙",
                 "fallback": True}

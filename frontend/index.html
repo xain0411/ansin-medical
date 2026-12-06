@@ -7,8 +7,8 @@
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>以病患為中心的智慧住院助理系統</title>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/css/style.css?v=24">
-  <link rel="stylesheet" href="/static/css/features.css?v=1" />
+  <link rel="stylesheet" href="/static/css/style.css?v=25">
+  <link rel="stylesheet" href="/static/css/features.css?v=2" />
 </head>
 
 <body>
@@ -1347,137 +1347,6 @@
     </div>
   </div>
 
-  <!-- ══ 註冊帳號 Modal ══════════════════════════════ -->
-  <div class="modal-overlay" id="authRegisterModal" style="display:none;z-index:9999">
-    <div class="modal-box" style="max-width:min(400px,93vw);padding:24px 22px 20px">
-      <button class="modal-close" onclick="closeAuthRegister()">✕</button>
-      <div style="text-align:center;margin-bottom:16px">
-        <div id="regRoleIcon" style="font-size:2.8rem;line-height:1;margin-bottom:6px">📋</div>
-        <div style="font-weight:900;font-size:1.05rem;color:#333">建立帳號</div>
-        <div id="regRoleLabel" style="font-size:0.75rem;color:#888;margin-top:3px"></div>
-      </div>
-
-      <!-- Step 1：填寫資料 -->
-      <div id="regStep1">
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <input id="regName" type="text" placeholder="姓名（必填）" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-          <input id="regAccount" type="text" placeholder="帳號（英文+數字，至少 6 碼）" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-          <input id="regPassword" type="password" placeholder="密碼（至少 6 碼）" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-          <input id="regPasswordConfirm" type="password" placeholder="確認密碼" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-          <!-- 角色專屬欄位 -->
-          <div id="regExtraField"></div>
-          <input id="regPhone" type="tel" placeholder="手機號碼（接收驗證碼）" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-        </div>
-        <div id="regError" style="display:none;color:#e74c3c;font-size:0.78rem;margin-top:8px;padding:6px 10px;
-                 background:#fff3f3;border-radius:8px"></div>
-        <button onclick="submitRegister()" style="width:100%;margin-top:14px;padding:12px;border-radius:12px;border:none;cursor:pointer;
-                 font-weight:900;font-size:0.95rem;font-family:inherit;color:white;
-                 background:linear-gradient(135deg,#5b8dd9,#4a78c5);
-                 box-shadow:0 3px 12px rgba(91,141,217,0.4)" id="regSubmitBtn">
-          建立帳號 →
-        </button>
-        <div style="text-align:center;margin-top:10px;font-size:0.78rem;color:#aaa">
-          已有帳號？點左上 ✕ 返回登入
-        </div>
-      </div>
-
-      <!-- Step 2：成功畫面 -->
-      <div id="regStep2" style="display:none;text-align:center;padding:10px 0">
-        <div style="font-size:2.5rem;margin-bottom:10px">✅</div>
-        <div style="font-weight:900;font-size:1rem;color:#2d8f61;margin-bottom:6px">帳號建立成功！</div>
-        <div id="regSuccessMsg" style="font-size:0.83rem;color:#555;line-height:1.6;margin-bottom:16px"></div>
-        <button onclick="closeAuthRegister()" style="padding:10px 32px;border-radius:20px;border:none;cursor:pointer;
-                 background:#2d8f61;color:white;font-weight:800;font-family:inherit">
-          前往登入
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- ══ 忘記密碼 Modal ══════════════════════════════ -->
-  <div class="modal-overlay" id="authForgotModal" style="display:none;z-index:9999">
-    <div class="modal-box" style="max-width:min(380px,93vw);padding:24px 22px 20px">
-      <button class="modal-close" onclick="closeAuthForgot()">✕</button>
-      <div style="text-align:center;margin-bottom:16px">
-        <div style="font-size:2.5rem;line-height:1;margin-bottom:6px">🔐</div>
-        <div style="font-weight:900;font-size:1.05rem;color:#333">重設密碼</div>
-        <div id="forgotRoleLabel" style="font-size:0.75rem;color:#888;margin-top:3px"></div>
-      </div>
-
-      <!-- Step 1：輸入帳號 -->
-      <div id="forgotStep1">
-        <div style="font-size:0.83rem;color:#555;margin-bottom:12px;line-height:1.5">
-          請輸入您的帳號，我們將傳送重設連結至您的手機或信箱。
-        </div>
-        <input id="forgotAccount" type="text" placeholder="輸入帳號" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                 font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box;
-                 margin-bottom:12px" />
-        <div style="font-size:0.8rem;font-weight:700;color:#444;margin-bottom:8px">選擇重設方式</div>
-        <div style="display:flex;gap:10px;margin-bottom:14px">
-          <label style="flex:1;display:flex;align-items:center;gap:7px;padding:10px 12px;
-                        border:1.5px solid #e0e0e0;border-radius:10px;cursor:pointer;font-size:0.85rem">
-            <input type="radio" name="forgotMethod" value="sms" checked style="accent-color:#5b8dd9" /> 📱 手機簡訊
-          </label>
-          <label style="flex:1;display:flex;align-items:center;gap:7px;padding:10px 12px;
-                        border:1.5px solid #e0e0e0;border-radius:10px;cursor:pointer;font-size:0.85rem">
-            <input type="radio" name="forgotMethod" value="email" style="accent-color:#5b8dd9" /> 📧 電子郵件
-          </label>
-        </div>
-        <div id="forgotError" style="display:none;color:#e74c3c;font-size:0.78rem;margin-bottom:10px;padding:6px 10px;
-                 background:#fff3f3;border-radius:8px"></div>
-        <button onclick="submitForgot()" style="width:100%;padding:12px;border-radius:12px;border:none;cursor:pointer;
-                 font-weight:900;font-size:0.95rem;font-family:inherit;color:white;
-                 background:linear-gradient(135deg,#667eea,#764ba2);
-                 box-shadow:0 3px 12px rgba(102,126,234,0.4)">
-          發送重設驗證碼
-        </button>
-      </div>
-
-      <!-- Step 2：輸入驗證碼 + 新密碼 -->
-      <div id="forgotStep2" style="display:none">
-        <div id="forgotSentHint" style="background:#f0f8ff;border-radius:10px;padding:10px 12px;font-size:0.82rem;
-                 color:#3a6dbf;margin-bottom:14px;line-height:1.5"></div>
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <input id="forgotCode" type="text" placeholder="輸入 6 位數驗證碼" maxlength="6" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box;
-                   letter-spacing:0.2em;text-align:center" />
-          <input id="forgotNewPass" type="password" placeholder="新密碼（至少 6 碼）" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-          <input id="forgotNewPassConfirm" type="password" placeholder="確認新密碼" style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-                   font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box" />
-        </div>
-        <div id="forgotError2" style="display:none;color:#e74c3c;font-size:0.78rem;margin-top:8px;padding:6px 10px;
-                 background:#fff3f3;border-radius:8px"></div>
-        <button onclick="confirmResetPassword()" style="width:100%;margin-top:14px;padding:12px;border-radius:12px;border:none;cursor:pointer;
-                 font-weight:900;font-size:0.95rem;font-family:inherit;color:white;
-                 background:linear-gradient(135deg,#2d8f61,#38af7a);
-                 box-shadow:0 3px 12px rgba(45,143,97,0.4)">
-          確認重設密碼
-        </button>
-        <button onclick="goForgotStep1()" style="width:100%;margin-top:8px;padding:9px;border-radius:12px;border:none;cursor:pointer;
-                 font-weight:700;font-size:0.82rem;font-family:inherit;color:#888;background:#f5f5f5">
-          ← 重新輸入帳號
-        </button>
-      </div>
-
-      <!-- Step 3：成功 -->
-      <div id="forgotStep3" style="display:none;text-align:center;padding:10px 0">
-        <div style="font-size:2.5rem;margin-bottom:10px">🎉</div>
-        <div style="font-weight:900;font-size:1rem;color:#2d8f61;margin-bottom:6px">密碼已重設成功！</div>
-        <div style="font-size:0.83rem;color:#555;margin-bottom:16px">請使用新密碼登入帳號</div>
-        <button onclick="closeAuthForgot()" style="padding:10px 32px;border-radius:20px;border:none;cursor:pointer;
-                 background:#2d8f61;color:white;font-weight:800;font-family:inherit">
-          前往登入
-        </button>
-      </div>
-    </div>
-  </div>
-
   <!-- 🎁 獎勵兌換 Modal -->
   <div class="modal-overlay" id="rewardModal" style="display:none;z-index:9999;">
     <div class="modal-box reward-modal-box">
@@ -1515,65 +1384,6 @@
       <button class="btn btn-secondary"
         style="margin-top:16px;width:100%;color:#c81e1e;border-color:#f8d7da;background:#fff"
         onclick="document.getElementById('profileModal').style.display='none';goTo('screen-role');showToast('已登出');">登出</button>
-    </div>
-  </div>
-
-  <!-- ⭐ 評分與留言 Modal -->
-  <div class="modal-overlay" id="rateModal" style="display:none;z-index:9999"
-    onclick="if(event.target===this)closeRateModal()">
-    <div class="modal-box" style="max-width:min(400px,92vw);max-height:88vh;overflow-y:auto">
-      <button class="modal-close" onclick="closeRateModal()">✕</button>
-      <div class="modal-title">⭐ 評分與留言</div>
-      <p style="font-size:0.8rem;color:#888;margin-top:-8px;margin-bottom:12px;text-align:center">
-        您的鼓勵是志工最大的動力 💪
-      </p>
-      <!-- 星級選擇 -->
-      <div style="text-align:center;margin-bottom:12px">
-        <div style="font-size:0.78rem;color:#555;margin-bottom:6px">您對這部影片滿意嗎？</div>
-        <div class="star-row" id="starRow">
-          <span class="star-btn" data-star="1" onclick="selectStar(1)">★</span>
-          <span class="star-btn" data-star="2" onclick="selectStar(2)">★</span>
-          <span class="star-btn" data-star="3" onclick="selectStar(3)">★</span>
-          <span class="star-btn" data-star="4" onclick="selectStar(4)">★</span>
-          <span class="star-btn" data-star="5" onclick="selectStar(5)">★</span>
-        </div>
-        <div id="starLabel" style="font-size:0.75rem;color:#f5a623;margin-top:4px;min-height:1.2em"></div>
-      </div>
-      <!-- 文字留言 -->
-      <textarea id="rateText" rows="4" placeholder="留下感謝的話，或分享看完後的心情…（選填）" style="width:100%;padding:10px;border:1.5px solid #e0e0e0;border-radius:10px;
-               font-size:0.85rem;resize:none;box-sizing:border-box;font-family:inherit;
-               line-height:1.5;outline:none"></textarea>
-      <!-- 語音錄製 -->
-      <div style="margin-top:10px">
-        <div style="font-size:0.76rem;color:#555;margin-bottom:6px">🎙 也可錄一段語音（選填）</div>
-        <div style="display:flex;align-items:center;gap:8px">
-          <button id="btnRateVoiceRec" onclick="toggleRateVoice()"
-            style="flex:1;padding:9px;border-radius:10px;border:1.5px solid rgba(245,166,35,0.5);
-                   background:white;color:#f5a623;font-weight:700;font-size:0.82rem;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:5px">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
-              <path
-                d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
-            </svg> 開始錄音
-          </button>
-          <span id="rateVoiceTimer" style="font-size:0.78rem;color:#e74c3c;min-width:32px;display:none">0:00</span>
-        </div>
-        <audio id="rateVoicePreview" controls style="display:none;width:100%;margin-top:8px;height:36px"></audio>
-      </div>
-      <!-- 加好友 -->
-      <label style="display:flex;align-items:center;gap:8px;margin-top:14px;cursor:pointer;
-                    padding:10px;background:#f8f9fa;border-radius:10px">
-        <input type="checkbox" id="chkAddFriend" style="width:18px;height:18px;accent-color:#f5a623">
-        <div>
-          <div style="font-size:0.85rem;font-weight:700;color:#333">💬 申請加好友</div>
-          <div style="font-size:0.72rem;color:#888">對方同意後即可在平台上互相聊天</div>
-        </div>
-      </label>
-      <button onclick="submitRating()" style="width:100%;margin-top:14px;padding:12px;border-radius:12px;border:none;
-               background:linear-gradient(135deg,#ffc83a,#f5a623);color:white;
-               font-weight:800;font-size:0.95rem;cursor:pointer;font-family:inherit">
-        送出評分 ✨
-      </button>
     </div>
   </div>
 
@@ -1900,8 +1710,8 @@
   </div>
 
   <script src="/static/js/api.js"></script>
-  <script src="/static/js/app.js?v=19"></script>
-  <script src="/static/js/features.js?v=4"></script>
+  <script src="/static/js/app.js?v=20"></script>
+  <script src="/static/js/features.js?v=5"></script>
 
   <!-- Google Maps JavaScript API -->
   <script

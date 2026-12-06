@@ -1,7 +1,7 @@
 # 以病患為中心的智慧住院助理系統
 ### Patient-Centered Smart Inpatient Assistant System
 
-> 以生物心理社會模型為設計基礎，整合 AI 輔助醫病溝通、群眾協作視覺療癒處方與邊緣運算生理情緒監測，為住院病患提供全方位的心理照護支持。
+> 以生物心理社會模型為設計基礎，整合 AI 輔助醫病溝通、群眾協作視覺療癒影片與邊緣運算生理情緒監測，為住院病患提供全方位的心理照護支持。
 
 ---
 
@@ -29,8 +29,11 @@
 | 功能模組 | 說明 |
 |---------|------|
 | **醫聲相伴** | Claude AI 輔助醫病雙向溝通，支援 TTAS 急迫度智能分診、同理心語句溫暖轉譯與語音播報 |
-| **任意視界** | 群眾協作視覺療癒處方，以 CLIP（影像）＋ CLAP（音訊）跨模態模型驗證影片符合度，結合積分制社群回饋 |
+| **任意視界** | 群眾協作視覺療癒影片，以 CLIP（影像）＋ CLAP（音訊）跨模態模型驗證影片符合度，結合積分制社群回饋 |
 | **生理監測** | Nuvoton M55M1 邊緣運算執行微表情辨識，結合 EDA 膚電感測即時量化病患情緒狀態 |
+| **AI 客服追問** | AI 以多輪對話主動追問病患需求，每輪重新判讀急迫度；L1–L3 立即通知照護團隊，L4–L5 整理後再轉交 |
+| **查房前摘要** | 每天 07:00 由 AI 整理每位病患過去 24 小時的需求、症狀、疑問與未處理事項，送給主治與住院醫師 |
+| **長期情緒追蹤** | GAD-7 焦慮量表、留言／語音（需同意）情緒分析、任意視界使用前後心情比較，以折線圖呈現 |
 
 ---
 
@@ -39,6 +42,9 @@
 ### 病患端
 
 - 情緒選擇（開心 / 焦慮 / 難過 / 有問題）並傳送訊息給醫護人員
+- AI 護理客服多輪追問，可文字或語音回答，也可「直接送出」
+- 「心情紀錄」：填寫 GAD-7 問卷、查看心情曲線、設定是否同意語音情緒分析
+- 進入／離開任意視界時記錄心情，用來比較使用前後的變化
 - 查看醫護回覆歷史與即時 ETA 通知
 - 瀏覽即時戶外攝影機（Twipcam，含台灣 26 個景點）
 - 觀看療癒影片頻道（森林 / 海洋 / 農村 / 降雨）
@@ -49,8 +55,9 @@
 
 - TTAS 分診佇列（L1–L5，依急迫度自動排序）
 - 查看病患情緒、NRS 疼痛評分、BSRS 心理評分、PCS 照護複雜度
-- Claude AI 建議：科別轉介、同理心回覆改寫、ETA 預估通知
-- 為病患開立視覺療癒處方（指定場景類型與描述）
+- Claude AI 建議：同理心回覆改寫、ETA 預估通知
+- 「查房摘要」：每天 07:00 自動送達，或按「立即產生」
+- 病患頁「長期心理追蹤」：GAD-7、留言／語音情緒、任意視界前後心情
 - WebSocket 即時接收新訊息推播
 
 ### 護理師端
@@ -219,6 +226,8 @@ docker compose down -v           # 關閉並刪除資料庫與模型快取（重
 DATABASE_URL=postgresql://ansin:ansin_dev@localhost:5432/ansin
 WINDY_API_KEY=（已填入）
 ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxx   # 需要 Claude AI 功能時填入
+LLM_MODEL=claude-opus-5-5             # 選用：AI 追問／摘要使用的模型
+SUMMARY_HOUR=7                         # 選用：每天產生查房摘要的時間（小時）
 ```
 
 > **注意**：若本機 port 5432 已被佔用（例如系統內建 PostgreSQL 或其他容器），請將 `docker-compose.yml` 的 ports 改為 `"5434:5432"`，並同步將 `.env` 的 `DATABASE_URL` port 改為 `5434`。
@@ -299,12 +308,12 @@ docker compose down
 | 角色 | 帳號 | 密碼 | 病床 |
 |------|------|------|------|
 | 病患 | patient_503B | 123456 | 503-B |
-| 主治醫師 | doctor_004 | 123456 | — |
-| 住院醫師 | doctor_001 | 123456 | — |
+| 主治醫師（處理 L1–L2） | doctor_004 | 123456 | — |
+| 住院醫師（處理 L3） | doctor_001 | 123456 | — |
 | 護理師 | nurse_001 | 123456 | — |
 | 群眾志工 | crowd_001 | 123456 | — |
 
-> 示範模式下任意密碼均可登入，所有功能皆可完整體驗。
+> 示範模式下任意密碼均可登入。角色選擇頁點「醫生」後可選主治醫師或住院醫師。
 
 ---
 
@@ -322,15 +331,22 @@ http://localhost:8050/redoc     # ReDoc
 | 模組 | 端點 | 說明 |
 |------|------|------|
 | 認證 | `POST /api/login` | 使用者登入 |
-| 認證 | `POST /api/auth/register` | 帳號註冊 |
 | 訊息 | `POST /api/messages` | 病患送出訊息（含情緒＋分診） |
 | 訊息 | `POST /api/triage` | Claude AI TTAS 分類 |
 | 訊息 | `POST /api/doctor/reply` | 醫生回覆（觸發 WebSocket 推播） |
 | 訊息 | `POST /api/nurse/ai-suggest` | AI 護理建議語句 |
+| AI 客服 | `POST /api/intake/message` | 多輪追問一輪（每輪重新判讀急迫度） |
+| AI 客服 | `POST /api/intake/{session_id}/submit` | 病患略過追問、直接送出 |
+| 摘要 | `GET /api/summaries/{doctor_id}` | 醫師的查房前摘要 |
+| 摘要 | `POST /api/summaries/generate` | 立即產生 24 小時摘要 |
+| 情緒 | `GET /api/gad7/questions`、`POST /api/gad7` | GAD-7 問卷題目／送出 |
+| 情緒 | `GET /api/mood/{patient_id}/timeline` | 長期情緒時間軸（GAD-7、情緒、任意視界前後） |
+| 情緒 | `POST /api/mood/consent` | 語音情緒分析同意設定 |
+| 情緒 | `POST /api/vision/views`、`POST /api/vision/views/{id}/end` | 任意視界前後心情 |
 | 群眾 | `POST /api/crowd/upload` | 上傳影片（CLIP＋CLAP 驗證）|
 | 群眾 | `POST /api/crowd/submit-youtube` | 提交 YouTube 連結 |
 | 群眾 | `GET /api/leaderboard/{period}` | 排行榜（weekly / monthly） |
-| 攝影機 | `GET /api/twipcam/nearby` | 即時台灣攝影機 |
+| 攝影機 | `GET /api/twipcam/presets` | 即時台灣攝影機 |
 | 攝影機 | `GET /api/therapeutic-channels` | 療癒影片頻道清單 |
 | 影片 | `POST /api/video/ai-describe` | Claude＋Wikipedia RAG 場景描述 |
 | WebSocket | `WS /ws/{user_id}` | 即時雙向通訊 |

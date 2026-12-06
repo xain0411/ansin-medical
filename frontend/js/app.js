@@ -196,7 +196,7 @@ document.querySelectorAll(".role-card").forEach((card) => {
   card.addEventListener("click", () => {
     const role = card.dataset.role;
     if (role === "patient") autoLogin("patient_503B", "123", "503-B");
-    else if (role === "doctor") autoLogin("doctor_004", "123");
+    else if (role === "doctor") chooseDoctorAccount();
     else if (role === "crowd") autoLogin("crowd_001", "123");
     else if (role === "nurse") autoLogin("nurse_001", "123");
   });
@@ -304,9 +304,6 @@ let _nurseFilter = 'all';
 let _nurseMsgData = [];
 let _nurseReplyMsgId = null;
 let _nurseReplyMsgFull = null;   // 當前開啟 modal 的完整 message 物件
-let _nurseVoiceRecorder = null;
-let _nurseVoiceChunks = [];
-let _nurseVoiceRecording = false;
 
 async function loadNurseMessages() {
   try {
@@ -346,7 +343,6 @@ function updateNurseStats() {
 
 const LEVEL_ICON = { 1: '🔴', 2: '🟠', 3: '🟡', 4: '🟢', 5: '⚪' };
 const LEVEL_NAME = { 1: '復甦急救', 2: '危急', 3: '緊急', 4: '次緊急', 5: '非緊急' };
-const LEVEL_BG   = { 1: '#e53935', 2: '#ff6f00', 3: '#ffc107', 4: '#9e9e9e' };
 const LEVEL_COLOR= { 1: '#fff',    2: '#fff',    3: '#555',    4: '#fff' };
 
 function renderNurseMsgs() {
@@ -653,41 +649,6 @@ document.getElementById('nurseVoiceTts')?.addEventListener('click', () => {
 // 對話紀錄（聊天室模式）共用工具
 // ════════════════════════════════════════════════
 let _chatHistory = []; // 快取目前開啟病患的歷史
-
-function renderChatBubbles(messages, containerId) {
-  const el = document.getElementById(containerId);
-  if (!el) return;
-  if (!messages || messages.length === 0) {
-    el.innerHTML = '<div style="text-align:center;color:#bbb;font-size:.78rem">尚無歷史訊息</div>';
-    return;
-  }
-  el.innerHTML = messages.map(m => {
-    const patBubble = `
-      <div style="display:flex;flex-direction:column;align-items:flex-start;gap:2px">
-        <span style="font-size:.68rem;color:#aaa">病患｜${m.timestamp || ''}</span>
-        <div style="background:#fce4ec;border-radius:0 10px 10px 10px;padding:8px 12px;font-size:.85rem;color:#333;max-width:90%;line-height:1.4">${escHtml(m.text)}</div>
-      </div>`;
-    const _role = m.reply_by_role || m.route || 'attending';
-    const _repBg    = _role === 'nurse' ? '#f3e5f5' : _role === 'resident' ? '#e3f2fd' : '#e8f5e9';
-    const _repBorder= _role === 'nurse' ? '#9c27b0' : _role === 'resident' ? '#1976d2' : '#388e3c';
-    const _repLabel = _role === 'nurse' ? '護理師回覆' : _role === 'resident' ? '住院醫師回覆' : '主治醫師回覆';
-    const repBubble = m.replied && m.reply_text ? `
-      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px">
-        <span style="font-size:.68rem;color:#aaa">${_repLabel}</span>
-        <div style="background:${_repBg};border-left:3px solid ${_repBorder};border-radius:10px 0 10px 10px;padding:8px 12px;font-size:.85rem;color:#333;max-width:90%;line-height:1.4">${escHtml(m.reply_text)}</div>
-      </div>` : '';
-    return patBubble + repBubble;
-  }).join('');
-  el.scrollTop = el.scrollHeight;
-}
-
-async function loadChatHistory(bed, listId) {
-  try {
-    const data = await api.getMessageHistory(bed, 5);
-    _chatHistory = data.messages || [];
-    renderChatBubbles(_chatHistory, listId);
-  } catch { /* silent */ }
-}
 
 // ── 醫生：對話紀錄 toggle ────────────────────────
 document.getElementById('doctorHistoryToggle')?.addEventListener('click', () => {
@@ -2152,10 +2113,7 @@ async function loadDoctorList() {
   if (hf) hf.value = '';
   if (pf) pf.value = '';
   try {
-    const [data] = await Promise.all([
-      api.getPendingPatients(state.currentUser?.hospital || "", _doctorType, state.currentUser?.id || ""),
-      loadAllRxReviewStat(),
-    ]);
+    const data = await api.getPendingPatients(state.currentUser?.hospital || "", _doctorType, state.currentUser?.id || "");
     _lastDoctorData = data;
     renderPendingList(data.pending, data.done, data.stats);
   } catch {
@@ -2509,8 +2467,6 @@ async function openDoctorReply(bed, patientRow) {
   }
   goTo("screen-doctor-reply");
   setTimeout(() => renderEmotionChart(bed), 200);
-  // 此函式已於 5ff0796 隨生理感測功能移除，保留呼叫但避免拋出錯誤
-  if (typeof loadPrescriptionReviews === 'function') loadPrescriptionReviews(bed);
 }
 
 // ── 歷史對話紀錄 Modal ────────────────────────────────────────────────
@@ -2785,135 +2741,8 @@ document.getElementById('btnReadReplyAloud')?.addEventListener('click', () => {
   window.speechSynthesis.speak(utt);
 });
 
-// ══ 醫生審核視覺處方影片 ══════════════════════════════════════
-let _rxReviewTasks = [];
-
-// 載入全部待審核視覺處方，更新 dashboard 統計卡
-async function loadAllRxReviewStat() {
-  try {
-    const data = await fetch('/api/doctor/prescription-reviews').then(r => r.json());
-    _rxReviewTasks = (data.tasks || []).filter(t => t.status === 'review' || !t.status || t.status === 'pending');
-    const badge = document.getElementById('statRxReview');
-    if (badge) {
-      const count = _rxReviewTasks.length;
-      badge.textContent = String(count);
-      badge.style.display = count > 0 ? 'block' : 'none';
-    }
-  } catch { /* 靜默失敗 */ }
-}
-
-function openRxReviewModal() {
-  const overlay  = document.getElementById('rxReviewOverlay');
-  const modal    = document.getElementById('rxReviewModal');
-  const subtitle = document.getElementById('rxReviewSubtitle');
-  const list     = document.getElementById('rxReviewList');
-  if (!modal) return;
-  overlay.style.display = 'block';
-  modal.style.display   = 'flex';
-  if (subtitle) subtitle.textContent = _rxReviewTasks.length
-    ? `共 ${_rxReviewTasks.length} 部影片待審核`
-    : '目前沒有待審核的視覺處方';
-  if (!list) return;
-  if (!_rxReviewTasks.length) {
-    list.innerHTML = '<div style="text-align:center;padding:32px 16px;color:#aaa;font-size:0.85rem">✅ 目前沒有待審核的視覺處方影片</div>';
-    return;
-  }
-  list.innerHTML = _rxReviewTasks.map(t => {
-    const isYT = !!t.youtube_vid;
-    const mediaHtml = isYT
-      ? `<iframe src="https://www.youtube-nocookie.com/embed/${t.youtube_vid}"
-           style="width:100%;aspect-ratio:16/9;border:none;display:block;background:#000"
-           allowfullscreen loading="lazy"></iframe>`
-      : `<video src="${t.video_url}" controls
-           style="width:100%;max-height:180px;display:block;background:#000"></video>`;
-    const patientInfo = t.patient_name
-      ? `<span style="background:#e8f5e9;color:#2d8f61;font-size:0.62rem;font-weight:700;
-              padding:2px 6px;border-radius:6px">👤 ${escHtml(t.patient_name)}</span>`
-      : '';
-    const bedInfo = t.bed
-      ? `<span style="background:#e3f2fd;color:#1976d2;font-size:0.62rem;font-weight:700;
-              padding:2px 6px;border-radius:6px">🛏 ${escHtml(t.bed)}</span>`
-      : '';
-    return `
-    <div style="border:1.5px solid #fdd;border-radius:12px;overflow:hidden;background:#fff9f9;margin-bottom:12px">
-      ${mediaHtml}
-      <div style="padding:10px 12px">
-        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:6px">
-          ${patientInfo}${bedInfo}
-          <span style="font-size:0.8rem;font-weight:700;color:#555">📍 ${escHtml(t.location || '')}</span>
-          ${isYT ? '<span style="background:#f00;color:white;font-size:0.6rem;font-weight:800;padding:2px 6px;border-radius:8px">YouTube</span>' : ''}
-        </div>
-        <div style="font-size:0.73rem;color:#888;margin-bottom:8px">${escHtml(t.description || '')}</div>
-        <textarea id="rejectReason_${t.id}" placeholder="退回原因（選填，志工下次可看到）"
-          style="width:100%;box-sizing:border-box;padding:6px 10px;border:1px solid #f5c6c6;border-radius:8px;
-                 font-size:0.78rem;font-family:inherit;resize:none;min-height:40px;margin-bottom:8px;
-                 display:none;outline:none"></textarea>
-        <div style="display:flex;gap:8px">
-          <button onclick="reviewPrescription('${t.id}','approve')"
-            style="flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;
-                   background:#2d8f61;color:white;font-weight:800;font-size:0.78rem;font-family:inherit">
-            ✅ 核准採用
-          </button>
-          <button onclick="toggleRejectInput('${t.id}')"
-            style="flex:1;padding:8px;border-radius:8px;border:none;cursor:pointer;
-                   background:#e74c3c;color:white;font-weight:800;font-size:0.78rem;font-family:inherit">
-            ❌ 退回重拍
-          </button>
-        </div>
-        <div id="confirmRejectRow_${t.id}" style="display:none;margin-top:6px">
-          <button onclick="confirmReject('${t.id}')"
-            style="width:100%;padding:7px;border-radius:8px;border:none;cursor:pointer;
-                   background:#c0392b;color:white;font-weight:800;font-size:0.78rem;font-family:inherit">
-            確認退回 → 任務重新開放，病患任務列表將更新
-          </button>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function closeRxReviewModal() {
-  document.getElementById('rxReviewOverlay').style.display = 'none';
-  document.getElementById('rxReviewModal').style.display   = 'none';
-}
-
-function toggleRejectInput(taskId) {
-  const textarea = document.getElementById(`rejectReason_${taskId}`);
-  const confirmRow = document.getElementById(`confirmRejectRow_${taskId}`);
-  if (!textarea) return;
-  const isOpen = textarea.style.display !== 'none';
-  textarea.style.display = isOpen ? 'none' : 'block';
-  if (confirmRow) confirmRow.style.display = isOpen ? 'none' : 'block';
-  if (!isOpen) textarea.focus();
-}
-
-async function confirmReject(taskId) {
-  const textarea = document.getElementById(`rejectReason_${taskId}`);
-  const reason = textarea ? textarea.value.trim() : '';
-  await reviewPrescription(taskId, 'reject', reason);
-}
-
-async function reviewPrescription(taskId, action, rejectReason = '') {
-  try {
-    const res = await fetch('/api/doctor/prescription-review', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ task_id: taskId, action, reject_reason: rejectReason })
-    });
-    const data = await res.json();
-    if (data.success) {
-      showToast(action === 'approve'
-        ? '✅ 已核准，病患可以觀看了！'
-        : '❌ 已退回，任務已重新開放至病患任務列表');
-      closeRxReviewModal();
-      await loadAllRxReviewStat();
-    }
-  } catch { showToast('⚠️ 操作失敗，請重試'); }
-}
-
 // ══ 情緒趨勢圖（Chart.js）══════════════════════════════════════
 let _emotionChart = null;
-const _EMOTION_SCORE = { '開心': 5, '有問題': 3, '難過': 2, '焦慮': 1 };
 const _SCORE_COLOR  = { 5: '#2d8f61', 3: '#f5a623', 2: '#e67e22', 1: '#e74c3c' };
 
 async function renderEmotionChart(bed) {
@@ -2995,38 +2824,6 @@ async function renderEmotionChart(bed) {
   } catch(e) {
     console.warn('Emotion chart error:', e);
   }
-}
-
-// ══ 視覺處方系統 ══════════════════════════════════════════════
-let _rxSelectedType = null;
-
-// AI 根據情緒建議視覺類型
-const _RX_AI_SUGGESTIONS = {
-  '焦慮': { type: 'nature',   text: '研究顯示自然風景能顯著降低焦慮（Ulrich, 1984），建議安排山林或公園視角' },
-  '難過': { type: 'hometown', text: '熟悉的家鄉景物有助於減輕思鄉引發的憂鬱情緒，建議安排病患家鄉或熟悉的街道' },
-  '有問題': { type: 'city',  text: '城市街景可提供適度感官刺激，幫助轉移注意力，緩解等待焦慮' },
-  '開心': { type: 'familiar', text: '病患情緒良好，可安排喜愛的熟悉場所影片強化正向情緒' },
-};
-
-function openPrescriptionModal() {
-  _rxSelectedType = null;
-  document.querySelectorAll('.rx-type-btn').forEach(b => b.classList.remove('selected'));
-  document.getElementById('rxLocationInput').value = '';
-  document.getElementById('rxNoteInput').value = '';
-
-  // AI 建議：依最新情緒
-  const chip = document.getElementById('replyEmotionChip');
-  const emotion = chip?.textContent?.replace(/[^\u4e00-\u9fa5]/g, '').trim() || '';
-  const sugg = _RX_AI_SUGGESTIONS[emotion] || { type: 'nature', text: '建議安排自然風景，有助於舒緩住院壓力' };
-  document.getElementById('rxAiText').textContent = sugg.text;
-  // 自動預選 AI 建議的類型
-  selectRxType(sugg.type);
-
-  document.getElementById('prescriptionModal').style.display = 'flex';
-}
-
-function closePrescriptionModal() {
-  document.getElementById('prescriptionModal').style.display = 'none';
 }
 
 // ══ 面板展開放大（通用）══════════════════════════════════════
@@ -3156,56 +2953,9 @@ async function renderEmotionChartBig() {
   } catch(e) { console.warn('Big chart error:', e); }
 }
 
-function selectRxType(type) {
-  _rxSelectedType = type;
-  document.querySelectorAll('.rx-type-btn').forEach(b => {
-    b.classList.toggle('selected', b.dataset.type === type);
-  });
-}
-
-async function submitPrescription() {
-  if (!_rxSelectedType) { showToast('⚠️ 請選擇視覺類型'); return; }
-  const bed         = state.currentBed;
-  const patientName = document.getElementById('replyPatientName')?.textContent || bed + '號病患';
-  const location    = document.getElementById('rxLocationInput').value.trim();
-  const note        = document.getElementById('rxNoteInput').value.trim();
-  const doctorId    = state.currentUser?.id || 'doctor_001';
-
-  try {
-    const res = await fetch('/api/doctor/prescription', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bed, patient_name: patientName,
-        visual_type: _rxSelectedType,
-        location_hint: location,
-        doctor_note: note,
-        doctor_id: doctorId,
-      })
-    }).then(r => r.json());
-
-    closePrescriptionModal();
-    showToast(`✅ 視覺處方已開立，任務已發布至群眾端（ID: ${res.task_id}）`);
-  } catch {
-    showToast('⚠️ 開立失敗，請稍後再試');
-  }
-}
-
 // ══ 任意視界：感謝志工 ════════════════════════════════════════
 let _currentCrowdTaskId = null;  // 目前正在播放的群眾任務 ID
 let _currentCrowdLocation = '';  // 目前群眾影片的地點名稱（供 AI 導覽使用）
-
-async function thankVolunteer() {
-  if (!_currentCrowdTaskId) return;
-  const btn = document.getElementById('btnThankVolunteer');
-  if (btn) { btn.disabled = true; btn.textContent = '💝 已感謝！'; }
-  try {
-    await fetch(`/api/crowd/thank/${_currentCrowdTaskId}`, { method: 'POST' });
-    showToast('💝 感謝已送達！志工將收到通知並獲得 +10 點');
-  } catch {
-    showToast('⚠️ 感謝送出失敗');
-  }
-}
 
 // ══ 任意視界：點讚志工 ════════════════════════════════════════
 async function likeCrowdVideo() {
@@ -3352,134 +3102,6 @@ async function submitFeedback() {
   } catch {
     showToast('⚠️ 回饋送出失敗，請再試一次');
   }
-}
-
-// ══ 病患端：載入視覺處方通知 ══════════════════════════════
-let _rxPrescriptions = [];
-
-async function loadPatientPrescription() {
-  const patientId = state.currentUser?.id || 'patient_503B';
-  try {
-    const data = await fetch(`/api/patient/${patientId}/prescriptions`).then(r => r.json());
-    _rxPrescriptions = data.prescriptions || [];
-    const pending = _rxPrescriptions.filter(r => r.status === 'pending');
-    // 同步更新引導列的視覺處方按鈕（已移至 anyview-guide）
-    const guideBtn   = document.getElementById('btnRxPanelGuide');
-    const guideBadge = document.getElementById('rxPanelBadgeGuide');
-    if (guideBtn)   guideBtn.style.display   = 'inline-flex';
-    if (guideBadge) { guideBadge.style.display = pending.length > 0 ? 'flex' : 'none'; if (pending.length > 0) guideBadge.textContent = String(pending.length); }
-  } catch { /* 靜默失敗 */ }
-}
-
-function openRxPanel() {
-  const overlay = document.getElementById('rxPanelOverlay');
-  const drawer  = document.getElementById('rxPanelDrawer');
-  if (!drawer) return;
-  overlay.style.display = 'block';
-  drawer.style.display  = 'flex';
-  const pending = _rxPrescriptions.filter(r => r.status === 'pending');
-  const subEl = document.getElementById('rxPanelSubtitle');
-  if (subEl) subEl.textContent = pending.length > 0 ? `醫師開立 · ${pending[pending.length - 1].created_at || ''}` : '';
-  loadPrescriptionFulfillmentVideos();
-}
-
-function closeRxPanel() {
-  document.getElementById('rxPanelOverlay').style.display = 'none';
-  document.getElementById('rxPanelDrawer').style.display  = 'none';
-}
-
-async function loadPrescriptionFulfillmentVideos() {
-  const patientId = state.currentUser?.id || 'patient_503B';
-  try {
-    const data = await fetch(`/api/crowd/tasks?patient_id=${patientId}&status=review,adopted,completed`).then(r => r.json());
-    const tasks = (data.tasks || []).filter(t => t.video_url && t.requested_by && t.requested_by.includes(
-      (state.currentUser?.bed || '503-B')
-    ));
-    const list    = document.getElementById('prescriptionVideosList');
-    const noVideo = document.getElementById('rxPanelNoVideo');
-    if (!list) return;
-    if (!tasks.length) {
-      list.innerHTML = '';
-      if (noVideo) noVideo.style.display = 'block';
-      return;
-    }
-    if (noVideo) noVideo.style.display = 'none';
-    list.innerHTML = tasks.map(t => {
-      return `
-      <div style="flex-shrink:0;width:140px;border-radius:10px;overflow:hidden;
-                  background:#f0f8f5;
-                  border:1.5px solid rgba(45,143,97,0.2);
-                  cursor:pointer"
-           onclick="closeRxPanel();playCrowdVideoFromPrescription('${t.video_url}','${t.id}','${t.location}')">
-        <div style="background:#2d8f61;padding:6px 8px;font-size:0.65rem;color:white;font-weight:700;
-                    white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-          📍 ${t.location}
-        </div>
-        <div style="padding:6px 8px;font-size:0.68rem;color:#555;line-height:1.4;
-                    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">
-          ${t.description}
-        </div>
-        <div style="padding:3px 8px 6px;font-size:0.65rem;color:#2d8f61;font-weight:700">
-          ✅ 已完成
-        </div>
-      </div>`;
-    }).join('');
-  } catch {}
-}
-
-function playCrowdVideoFromPrescription(videoUrl, taskId, location) {
-  _currentCrowdTaskId = taskId;
-  _currentCrowdLocation = location;
-
-  // 關閉即時攝影機串流
-  const camStream = document.getElementById('camStream');
-  if (camStream) { camStream.style.display = 'none'; camStream.src = ''; }
-  _selectedCamId = null;
-
-  // 關閉療癒頻道 iframe
-  const tcIframe = document.getElementById('tcIframe');
-  if (tcIframe) tcIframe.remove();
-
-  // 關閉 YouTube 播放器
-  const youtubePlayer = document.getElementById('crowdYoutubePlayer');
-  if (youtubePlayer) { youtubePlayer.style.display = 'none'; youtubePlayer.src = ''; }
-
-  const player = document.getElementById('crowdVideoPlayer');
-  const placeholder = document.getElementById('camPlaceholder');
-  const loading = document.getElementById('camLoading');
-  const actions = document.getElementById('crowdVideoActions');
-  if (!player) return;
-
-  if (placeholder) placeholder.style.display = 'none';
-  if (loading) loading.style.display = 'none';
-
-  player.src = videoUrl;
-  player.muted = _isMuted;
-  player.style.display = 'block';
-  player.style.zIndex = '5';
-  player.play().catch(e => console.warn('自動撥放失敗:', e));
-
-  if (actions) actions.style.display = 'flex';
-
-  // 更新 badge 與控制欄
-  const badge = document.getElementById('videoLiveBadge');
-  const dot = document.getElementById('videoLiveDot');
-  const txt = document.getElementById('videoLiveText');
-  const controls = document.getElementById('videoControls');
-  if (badge && dot && txt) {
-    badge.style.display = '';
-    badge.style.background = 'rgba(245,166,35,0.92)';
-    badge.style.color = 'white';
-    dot.style.background = 'white';
-    txt.textContent = '視覺處方';
-  }
-  if (controls) controls.style.display = '';
-  const btnClose = document.getElementById('btnCloseStream');
-  if (btnClose) btnClose.style.display = '';
-
-  document.getElementById('videoPanelTitle').textContent = `📹 ${location}`;
-  stopGlobeAnim();
-  showToast(`▶️ 正在播放：${location}`);
 }
 
 // 快速回覆模板
@@ -3833,24 +3455,15 @@ function renderCrowdTasks(tasks) {
     return;
   }
   list.innerHTML = tasks.map((t, i) => {
-    const rxBadge = t.is_prescription
-      ? `<span class="rx-task-badge">🏥 醫生處方</span>` : '';
-    const isPrescription = t.task_type === 'prescription' || t.is_prescription;
-    const statusBadge = isPrescription && t.status === 'review'
-      ? ``
-      : isPrescription && t.status === 'adopted'
-      ? `<span style="font-size:0.65rem;padding:1px 6px;background:#d4edda;color:#155724;border-radius:8px;font-weight:700">✅ 已採用</span>`
-      : isPrescription && t.status === 'rejected'
-      ? `<span style="font-size:0.65rem;padding:1px 6px;background:#f8d7da;color:#721c24;border-radius:8px;font-weight:700">❌ 退回重拍</span>`
-      : !isPrescription && t.status === 'completed'
+    const statusBadge = t.status === 'completed'
       ? `<span style="font-size:0.65rem;padding:1px 6px;background:#d4edda;color:#155724;border-radius:8px;font-weight:700">✅ 已完成</span>`
       : '';
     return `
-    <div class="task-row ${t.is_prescription ? 'rx-task-row' : ''}" data-task-id="${t.id}"
+    <div class="task-row" data-task-id="${t.id}"
       style="cursor:pointer;transition:all 0.15s">
-      <div class="task-thumb">${t.is_prescription ? (t.visual_icon || '🏥') : TASK_ICONS[i % TASK_ICONS.length]}</div>
+      <div class="task-thumb">${TASK_ICONS[i % TASK_ICONS.length]}</div>
       <div class="task-info">
-        <div class="task-loc">${t.location} ${rxBadge} ${statusBadge}</div>
+        <div class="task-loc">${t.location} ${statusBadge}</div>
         <div class="task-desc">${t.description}</div>
       </div>
       <span class="task-pts ${t.bonus ? 'bonus' : ''}">+${t.points} 點${t.bonus ? ' ★' : ''}</span>
@@ -4309,82 +3922,6 @@ function _computeBrightness(ctx, w, h) {
   return total / (sw * sh);  // 0–255
 }
 
-// 分析單一影片幀（videoEl 必須已有資料）
-async function analyzeVideoFrame(videoEl) {
-  const canvas = document.getElementById('aiAnalysisCanvas') || document.createElement('canvas');
-  const w = videoEl.videoWidth  || 640;
-  const h = videoEl.videoHeight || 360;
-  canvas.width = w; canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(videoEl, 0, 0, w, h);
-
-  const blur       = _computeLaplacianVariance(ctx, w, h);
-  const brightness = _computeBrightness(ctx, w, h);
-  return { blur, brightness };
-}
-
-// 計算綜合分數並更新 AI 品質面板
-async function runVideoQualityAnalysis(videoEl) {
-  const panel = document.getElementById('aiQualityItems');
-  const scoreBar = document.getElementById('aiScoreBar');
-  const scoreText = document.getElementById('aiScoreText');
-  if (!panel) return;
-
-  // 跳到 10% 位置截取代表幀
-  await new Promise(resolve => {
-    const onSeeked = () => { videoEl.removeEventListener('seeked', onSeeked); resolve(); };
-    videoEl.addEventListener('seeked', onSeeked);
-    videoEl.currentTime = (videoEl.duration || 2) * 0.1;
-    setTimeout(resolve, 800);  // timeout fallback
-  });
-
-  const { blur, brightness } = await analyzeVideoFrame(videoEl);
-
-  // ── 清晰度評分（Laplacian variance：> 300 最清晰）
-  const blurScore = blur < 0 ? 60 : Math.min(100, Math.round(blur / 3));
-  const blurGood  = blurScore >= 60;
-  const blurLabel = blurScore >= 75 ? '✅ 畫面清晰'
-                  : blurScore >= 45 ? '⚠️ 畫面稍模糊，建議放慢移動'
-                  : '❌ 畫面模糊，請重拍或走慢一點';
-
-  // ── 亮度評分
-  const brightnessScore = brightness < 0 ? 70
-    : brightness < 30  ? 20   // 太暗
-    : brightness < 60  ? 50   // 稍暗
-    : brightness > 220 ? 55   // 過曝
-    : brightness > 190 ? 75   // 稍亮
-    : 100;                     // 正常
-  const briLabel = brightness < 30  ? '❌ 畫面太暗，請補光或靠近窗邊'
-                 : brightness < 60  ? '⚠️ 光線稍暗，建議補光'
-                 : brightness > 220 ? '⚠️ 畫面過曝，避免對著強光'
-                 : '✅ 光線良好';
-
-  // ── 綜合分數
-  const total = Math.round((blurScore * 0.6 + brightnessScore * 0.4));
-  const scoreColor = total >= 75 ? '#2d8f61' : total >= 50 ? '#f5a623' : '#e74c3c';
-
-  // ── 更新 UI
-  if (scoreBar)  { scoreBar.style.width = `${total}%`; scoreBar.style.background = scoreColor; }
-  if (scoreText) { scoreText.textContent = `${total}分`; scoreText.style.color = scoreColor; }
-
-  panel.innerHTML = `
-    <div class="ai-quality-item">
-      <span class="ai-qi-icon">${blurGood ? '🔍' : '🌀'}</span>
-      <span class="ai-qi-label">${blurLabel}</span>
-      <div class="ai-qi-bar"><div class="ai-qi-fill ${blurScore>=75?'good':blurScore>=45?'warn':'bad'}"
-        style="width:${blurScore}%"></div></div>
-    </div>
-    <div class="ai-quality-item">
-      <span class="ai-qi-icon">${brightnessScore>=75?'☀️':'🌑'}</span>
-      <span class="ai-qi-label">${briLabel}</span>
-      <div class="ai-qi-bar"><div class="ai-qi-fill ${brightnessScore>=75?'good':brightnessScore>=45?'warn':'bad'}"
-        style="width:${brightnessScore}%"></div></div>
-    </div>
-    ${total >= 70 ? '<div style="color:#2d8f61;font-weight:700;margin-top:4px">🎯 品質良好，可以上傳！</div>'
-                  : '<div style="color:#e74c3c;font-weight:600;margin-top:4px">建議依提示調整後重新拍攝</div>'}
-  `;
-}
-
 // ── 直接拍攝（相機模式）────────────────────────────────────
 let _cameraStream  = null;
 let _mediaRecorder = null;
@@ -4546,11 +4083,10 @@ const observers = new MutationObserver(() => {
 
   _lastActiveScreen = id;
   if (id === 'screen-patient-home') startPatientFriendPoll();
-  if (id === 'screen-anyview') { loadTwipcamCameras(); loadCrowdVideoMarkers(); startGlobeAnim(); loadPatientPrescription(); loadPrescriptionFulfillmentVideos(); }
+  if (id === 'screen-anyview') { loadTwipcamCameras(); loadCrowdVideoMarkers(); startGlobeAnim(); }
   if (id === 'screen-medical') loadPatientMessages();
   if (id === 'screen-doctor') loadDoctorList();
   if (id === 'screen-crowd') { loadCrowdData(); startCrowdNotifPoll(); }
-  if ((id === 'screen-doctor' || id === 'screen-doctor-reply') && typeof startDoctorEmotionPoll === 'function') startDoctorEmotionPoll();
 });
 document.querySelectorAll('.screen').forEach(s =>
   observers.observe(s, { attributes: true, attributeFilter: ['class'] })
@@ -4627,142 +4163,6 @@ document.getElementById("btnCrowd")?.addEventListener("click", () => goTo("scree
 // ════════════════════════════════════════════════
 // 認證：註冊 / 忘記密碼
 // ════════════════════════════════════════════════
-const _authRoleConfig = {
-  patient: { icon: '😊', label: '病患端',     extraId: 'regBed',      extraLabel: '床號',   extraPlaceholder: '床號（如 503-B，請洽護理站）' },
-  doctor:  { icon: '👨‍⚕️', label: '醫師端',     extraId: 'regDept',     extraLabel: '科別',   extraPlaceholder: '科別（如：內科、外科）' },
-  crowd:   { icon: '🙋', label: '志工/群眾端', extraId: null,          extraLabel: null,     extraPlaceholder: null },
-  nurse:   { icon: '🩺', label: '護理師端',   extraId: 'regHospital', extraLabel: '任職醫院', extraPlaceholder: '任職醫院（如：台北總院）' },
-};
-let _authRole  = 'patient';
-let _forgotOtp = '';
-
-function openAuthRegister(role) {
-  _authRole = role || 'patient';
-  const cfg = _authRoleConfig[_authRole];
-  document.getElementById('regRoleIcon').textContent    = cfg.icon;
-  document.getElementById('regRoleLabel').textContent   = cfg.label + ' 帳號';
-  const extraDiv = document.getElementById('regExtraField');
-  extraDiv.innerHTML = cfg.extraId
-    ? `<input id="${cfg.extraId}" type="text" placeholder="${cfg.extraLabel}（必填）"
-        style="padding:10px 13px;border:1.5px solid #e0e0e0;border-radius:10px;
-               font-size:0.9rem;font-family:inherit;outline:none;width:100%;box-sizing:border-box"/>`
-    : '';
-  ['regName','regAccount','regPassword','regPasswordConfirm','regPhone'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.value = '';
-  });
-  document.getElementById('regError').style.display  = 'none';
-  document.getElementById('regStep1').style.display  = 'block';
-  document.getElementById('regStep2').style.display  = 'none';
-  const colors = { patient:'linear-gradient(135deg,#2d8f61,#38af7a)', doctor:'linear-gradient(135deg,#667eea,#764ba2)', crowd:'linear-gradient(135deg,#f5a623,#ffc83a)', nurse:'linear-gradient(135deg,#d64d80,#e891bb)' };
-  const btn = document.getElementById('regSubmitBtn');
-  if (btn) btn.style.background = colors[_authRole] || colors.patient;
-  document.getElementById('authRegisterModal').style.display = 'flex';
-}
-function closeAuthRegister() { document.getElementById('authRegisterModal').style.display = 'none'; }
-function _showRegError(msg) {
-  const el = document.getElementById('regError');
-  el.textContent = msg; el.style.display = 'block';
-}
-async function submitRegister() {
-  const name    = document.getElementById('regName').value.trim();
-  const account = document.getElementById('regAccount').value.trim();
-  const pass    = document.getElementById('regPassword').value;
-  const confirm = document.getElementById('regPasswordConfirm').value;
-  const phone   = document.getElementById('regPhone').value.trim().replace(/[-\s]/g,'');
-  const cfg     = _authRoleConfig[_authRole];
-  const extraEl = cfg.extraId ? document.getElementById(cfg.extraId) : null;
-  const extra   = extraEl ? extraEl.value.trim() : '';
-  if (!name)                          return _showRegError('請輸入姓名');
-  if (account.length < 6)             return _showRegError('帳號至少需要 6 個字元');
-  if (!/^[A-Za-z0-9_]+$/.test(account)) return _showRegError('帳號僅可使用英文、數字、底線');
-  if (pass.length < 6)                return _showRegError('密碼至少需要 6 個字元');
-  if (pass !== confirm)               return _showRegError('兩次密碼輸入不一致');
-  if (cfg.extraId && !extra)          return _showRegError(`請輸入${cfg.extraLabel}`);
-  if (!phone)                         return _showRegError('請輸入手機號碼');
-  if (!/^09\d{8}$/.test(phone))       return _showRegError('手機格式有誤（需為 09 開頭的 10 碼）');
-  const btn = document.getElementById('regSubmitBtn');
-  btn.disabled = true; btn.textContent = '建立中…';
-  document.getElementById('regError').style.display = 'none';
-  try {
-    const body = { name, account, password: pass, phone, role: _authRole };
-    if (cfg.extraId) body[cfg.extraId] = extra;
-    const res = await fetch('/api/auth/register', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body)
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || '建立失敗');
-    document.getElementById('regStep1').style.display = 'none';
-    document.getElementById('regStep2').style.display = 'block';
-    document.getElementById('regSuccessMsg').innerHTML =
-      `帳號 <strong>${escHtml(account)}</strong> 已建立。<br>請記住您的帳號與密碼，並前往登入。`;
-  } catch (e) { _showRegError(e.message); }
-  finally { btn.disabled = false; btn.textContent = '建立帳號 →'; }
-}
-
-// ── 忘記密碼 ──────────────────────────────────────
-let _forgotRole = 'patient';
-function openAuthForgot(role) {
-  _forgotRole = role || 'patient';
-  document.getElementById('forgotRoleLabel').textContent = _authRoleConfig[_forgotRole].label + ' 密碼重設';
-  ['forgotAccount','forgotCode','forgotNewPass','forgotNewPassConfirm'].forEach(id => {
-    const el = document.getElementById(id); if (el) el.value = '';
-  });
-  document.getElementById('forgotError').style.display  = 'none';
-  document.getElementById('forgotError2').style.display = 'none';
-  goForgotStep1();
-  document.getElementById('authForgotModal').style.display = 'flex';
-}
-function closeAuthForgot() { document.getElementById('authForgotModal').style.display = 'none'; }
-function goForgotStep1() {
-  document.getElementById('forgotStep1').style.display = 'block';
-  document.getElementById('forgotStep2').style.display = 'none';
-  document.getElementById('forgotStep3').style.display = 'none';
-}
-async function submitForgot() {
-  const account = document.getElementById('forgotAccount').value.trim();
-  const method  = document.querySelector('input[name="forgotMethod"]:checked')?.value || 'sms';
-  const errEl   = document.getElementById('forgotError');
-  errEl.style.display = 'none';
-  if (!account) { errEl.textContent = '請輸入帳號'; errEl.style.display = 'block'; return; }
-  try {
-    const res = await fetch('/api/auth/forgot-password', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account, method, role: _forgotRole })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || '查無此帳號');
-    _forgotOtp = data.otp || '123456';
-    const hint = method === 'sms'
-      ? `已傳送 6 位驗證碼至 ${data.masked_phone || '09xx-xxxx-xxx'}（有效 10 分鐘）`
-      : `已傳送重設連結至 ${data.masked_email || 'xx**@****.com'}（有效 10 分鐘）`;
-    document.getElementById('forgotSentHint').textContent = '📩 ' + hint;
-    document.getElementById('forgotStep1').style.display = 'none';
-    document.getElementById('forgotStep2').style.display = 'block';
-  } catch (e) { errEl.textContent = e.message; errEl.style.display = 'block'; }
-}
-async function confirmResetPassword() {
-  const code    = document.getElementById('forgotCode').value.trim();
-  const newPass = document.getElementById('forgotNewPass').value;
-  const confirm = document.getElementById('forgotNewPassConfirm').value;
-  const errEl   = document.getElementById('forgotError2');
-  errEl.style.display = 'none';
-  if (!code)               { errEl.textContent = '請輸入驗證碼';         errEl.style.display = 'block'; return; }
-  if (code !== _forgotOtp) { errEl.textContent = '驗證碼錯誤，請重新確認'; errEl.style.display = 'block'; return; }
-  if (newPass.length < 6)  { errEl.textContent = '新密碼至少需要 6 個字元'; errEl.style.display = 'block'; return; }
-  if (newPass !== confirm)  { errEl.textContent = '兩次密碼輸入不一致';    errEl.style.display = 'block'; return; }
-  try {
-    const account = document.getElementById('forgotAccount').value.trim();
-    const res = await fetch('/api/auth/reset-password', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account, new_password: newPass, otp: code, role: _forgotRole })
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || '重設失敗');
-    document.getElementById('forgotStep2').style.display = 'none';
-    document.getElementById('forgotStep3').style.display = 'block';
-  } catch (e) { errEl.textContent = e.message; errEl.style.display = 'block'; }
-}
 
 // ── 分享 Modal ────────────────────────────────────
 // ════════════════════════════════════════════════
@@ -4958,22 +4358,6 @@ function openPatientShareModal(task) {
 
 let _shareTask = null;
 
-function openShareModal(task) {
-  _shareTask = task;
-  const previewEl = document.getElementById('shareTaskPreview');
-  const msgEl     = document.getElementById('shareMessage');
-  if (previewEl) {
-    previewEl.textContent = task
-      ? `📍 ${task.location}：${task.description}`
-      : '加入以病患為中心的智慧住院助理系統，用影片幫助病患看見世界！';
-  }
-  const defaultMsg = task
-    ? `嗨！我正在使用「以病患為中心的智慧住院助理系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n任務地點：${task.location}\n任務說明：${task.description}\n\n如果你在附近，能不能幫我錄一段影片？完成後可以獲得 ${task.points} 點獎勵喔！\n\n加入我們：http://ansin.local`
-    : `嗨！我正在使用「以病患為中心的智慧住院助理系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n每一段影片都能帶給住院病患歡樂，快來一起參與吧！\n\n加入我們：http://ansin.local`;
-  if (msgEl) msgEl.value = defaultMsg;
-  document.getElementById('shareModal').style.display = 'flex';
-}
-
 function closeShareModal() {
   document.getElementById('shareModal').style.display = 'none';
   _shareTask = null;
@@ -5158,125 +4542,6 @@ document.getElementById('rewardModal')?.addEventListener('click', e => {
 // ══════════════════════════════════════════════════════
 // ⭐  評分與留言系統
 // ══════════════════════════════════════════════════════
-let _selectedStars = 5;
-let _rateVoiceRec = null;
-let _rateVoiceBlob = null;
-let _rateVoiceTimerInt = null;
-let _rateVoiceSec = 0;
-
-function openRateModal() {
-  if (!_currentCrowdTaskId) return;
-  _selectedStars = 5;
-  _rateVoiceBlob = null;
-  document.getElementById('rateText').value = '';
-  document.getElementById('chkAddFriend').checked = false;
-  document.getElementById('rateVoicePreview').style.display = 'none';
-  document.getElementById('btnRateVoiceRec').innerHTML = `${_MIC} 開始錄音`;
-  document.getElementById('rateVoiceTimer').style.display = 'none';
-  _renderStars(5);
-  document.getElementById('rateModal').style.display = 'flex';
-}
-
-function closeRateModal() {
-  if (_rateVoiceRec && _rateVoiceRec.state === 'recording') {
-    _rateVoiceRec.stop();
-  }
-  document.getElementById('rateModal').style.display = 'none';
-}
-
-function _renderStars(n) {
-  document.querySelectorAll('.star-btn').forEach((el, i) => {
-    el.classList.toggle('active', i < n);
-  });
-  const labels = ['', '不太滿意', '一般般', '還不錯', '很棒！', '超喜歡！❤️'];
-  const lbl = document.getElementById('starLabel');
-  if (lbl) lbl.textContent = labels[n] || '';
-}
-
-function selectStar(n) {
-  _selectedStars = n;
-  _renderStars(n);
-}
-
-function toggleRateVoice() {
-  if (_rateVoiceRec && _rateVoiceRec.state === 'recording') {
-    _rateVoiceRec.stop();
-    return;
-  }
-  navigator.mediaDevices.getUserMedia({ audio: true })
-    .then(stream => {
-      _rateVoiceBlob = null;
-      _rateVoiceSec = 0;
-      clearInterval(_rateVoiceTimerInt);
-      const timerEl = document.getElementById('rateVoiceTimer');
-      timerEl.style.display = 'inline';
-      timerEl.textContent = '0:00';
-      _rateVoiceTimerInt = setInterval(() => {
-        _rateVoiceSec++;
-        const m = Math.floor(_rateVoiceSec / 60), s = _rateVoiceSec % 60;
-        timerEl.textContent = `${m}:${s.toString().padStart(2,'0')}`;
-      }, 1000);
-
-      const chunks = [];
-      _rateVoiceRec = new MediaRecorder(stream);
-      _rateVoiceRec.ondataavailable = e => chunks.push(e.data);
-      _rateVoiceRec.onstop = () => {
-        clearInterval(_rateVoiceTimerInt);
-        stream.getTracks().forEach(t => t.stop());
-        _rateVoiceBlob = new Blob(chunks, { type: 'audio/webm' });
-        const url = URL.createObjectURL(_rateVoiceBlob);
-        const prev = document.getElementById('rateVoicePreview');
-        prev.src = url;
-        prev.style.display = 'block';
-        document.getElementById('btnRateVoiceRec').textContent = '🔁 重新錄製';
-        document.getElementById('rateVoiceTimer').style.display = 'none';
-      };
-      _rateVoiceRec.start();
-      document.getElementById('btnRateVoiceRec').textContent = '⏹ 停止錄音';
-    })
-    .catch(() => showToast('⚠️ 無法存取麥克風'));
-}
-
-async function submitRating() {
-  const text     = document.getElementById('rateText').value.trim();
-  const addFriend = document.getElementById('chkAddFriend').checked;
-  const patientId = state.currentUser?.id || 'patient_503B';
-
-  try {
-    const res = await fetch('/api/crowd/rate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        task_id: _currentCrowdTaskId,
-        patient_id: patientId,
-        stars: _selectedStars,
-        message_text: text,
-        add_friend: addFriend,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.detail || '評分送出失敗');
-
-    // 若有語音，上傳
-    if (_rateVoiceBlob && data.rate_id) {
-      const fd = new FormData();
-      fd.append('file', _rateVoiceBlob, 'voice.webm');
-      await fetch(`/api/crowd/rate/${data.rate_id}/voice`, { method: 'POST', body: fd });
-    }
-
-    closeRateModal();
-    const starStr = '⭐'.repeat(_selectedStars);
-    let msg = `${starStr} 評分已送達！`;
-    if (addFriend && data.freq_id) msg += ' 好友申請已送出，等待對方回應 😊';
-    showToast(msg);
-
-    // 更新感謝按鈕
-    const rateBtn = document.getElementById('btnRateVideo');
-    if (rateBtn) { rateBtn.disabled = true; rateBtn.textContent = '✅ 已評分'; }
-  } catch {
-    showToast('⚠️ 評分送出失敗');
-  }
-}
 
 // ══════════════════════════════════════════════════════
 // 🔔  通知面板（群眾端）

@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, UploadFile, File, Form
 from backend import database as db
 from backend import state
 from backend.models import (
-    SpotRequest, YoutubeSubmitRequest, PointsRequest, FinalizePointsRequest,
+    SpotRequest, YoutubeSubmitRequest, FinalizePointsRequest,
 )
 from urllib.parse import urlparse, parse_qs
 import re as _re
@@ -183,14 +183,6 @@ def get_single_task(task_id: str):
     return {"task": task}
 
 
-@router.post("/api/crowd/tasks/{task_id}/complete")
-def complete_task(task_id: str):
-    task = _get_task(task_id)
-    if not task:
-        raise HTTPException(404, "任務不存在")
-    _update_task(task_id, status="completed")
-    return {"success": True, "points_earned": task.get("points", 0)}
-
 
 @router.post("/api/crowd/upload")
 async def upload_video(
@@ -211,7 +203,7 @@ async def upload_video(
     task = _get_task(task_id)
     base_points = 0
     if task:
-        new_status = "review" if task.get("task_type") == "prescription" else "pending_ai"
+        new_status = "pending_ai"
         _update_task(task_id, status=new_status, video_url=video_url,
                      uploader_id=user_id,
                      submitted_at=_dt.now().strftime("%Y/%m/%d %H:%M"),
@@ -241,7 +233,7 @@ def submit_youtube_link(req: YoutubeSubmitRequest):
     if task["status"] != "open":
         raise HTTPException(400, "此任務目前無法提交")
     embed_url = f"https://www.youtube-nocookie.com/embed/{vid}"
-    new_status = "review" if task.get("task_type") == "prescription" else "pending_ai"
+    new_status = "pending_ai"
     _update_task(req.task_id, status=new_status, video_url=embed_url,
                  youtube_vid=vid, uploader_id=req.user_id,
                  submitted_at=_dt.now().strftime("%Y/%m/%d %H:%M"),
@@ -285,12 +277,6 @@ def get_crowd_stats(user_id: str):
         "month_streak":    stats.get("month_streak", 0),
     }
 
-
-@router.post("/api/crowd/stats/{user_id}/points")
-def add_points(user_id: str, req: PointsRequest):
-    _increment_stats(user_id, points=req.points)
-    stats = _get_stats(user_id)
-    return {"success": True, "total_points": stats.get("points", 0)}
 
 
 @router.post("/api/crowd/finalize_points/{task_id}")
@@ -369,57 +355,11 @@ def get_user_rewards(user_id: str):
     return {"user_id": user_id, "rewards": rewards}
 
 
-@router.get("/api/crowd/rewards")
-def get_rewards():
-    return {"rewards": REWARD_TIERS}
-
-
-@router.post("/api/crowd/redeem/{user_id}/{reward_id}")
-def redeem_reward(user_id: str, reward_id: str):
-    stats = _get_stats(user_id)
-    if not stats:
-        raise HTTPException(404, "用戶不存在")
-    tier = next((r for r in REWARD_TIERS if r["id"] == reward_id), None)
-    if not tier:
-        raise HTTPException(404, "獎勵不存在")
-    if stats.get("points", 0) < tier["threshold"]:
-        raise HTTPException(400, f"積分不足，需要 {tier['threshold']} 點")
-    key = f"{user_id}_{reward_id}"
-    if key not in state.REDEEMED:
-        import random, string
-        code = "-".join("".join(random.choices(string.ascii_uppercase + string.digits, k=4)) for _ in range(3))
-        _n = _dt.now()
-        state.REDEEMED[key] = {
-            "code": code, "store": tier["store"], "item": tier["item"], "icon": tier["icon"],
-            "issued_at": f"{_n.year}/{_n.month}/{_n.day}", "expires": "2026/12/31",
-        }
-    return {"success": True, "reward": state.REDEEMED[key]}
 
 
 # ════════════════════════════════════════════════
 # 志工影響力回饋
 # ════════════════════════════════════════════════
-
-@router.post("/api/crowd/thank/{task_id}")
-def thank_volunteer(task_id: str, patient_id: str = ""):
-    task = _get_task(task_id)
-    if not task:
-        raise HTTPException(404, "任務不存在")
-    thanks_count = task.get("thanks_count", 0) + 1
-    _update_task(task_id, thanks_count=thanks_count)
-    uploader = task.get("uploader_id", "crowd_001")
-    _increment_stats(uploader, points=10)
-    patient = _get_user(patient_id)
-    ts = _dt.now().strftime("%Y/%m/%d %H:%M")
-    state.RATINGS.append({
-        "id": f"thank_{task_id}_{len(state.RATINGS)}",
-        "task_id": task_id, "patient_id": patient_id,
-        "patient_name": patient.get("name", "病患"),
-        "uploader_id": uploader,
-        "stars": 0, "message_text": "💝 病患向你表達了感謝！",
-        "voice_url": None, "timestamp": ts, "read": False, "is_thank": True,
-    })
-    return {"success": True, "thanks_count": thanks_count}
 
 
 @router.post("/api/crowd/like/{task_id}")
@@ -484,94 +424,6 @@ async def send_feedback(
     return {"success": True, "feedback_id": fb_id}
 
 
-@router.post("/api/crowd/rate")
-async def rate_video(body: dict):
-    task_id    = body.get("task_id", "")
-    patient_id = body.get("patient_id", "")
-    stars      = int(body.get("stars", 5))
-    message    = body.get("message_text", "").strip()
-    add_friend = bool(body.get("add_friend", False))
-
-    task = _get_task(task_id)
-    if not task:
-        raise HTTPException(404, "任務不存在")
-    uploader_id  = task.get("uploader_id", "")
-    patient      = _get_user(patient_id)
-    patient_name = patient.get("name", "病患")
-    ts = _dt.now().strftime("%Y/%m/%d %H:%M")
-
-    rate_id = f"rate_{len(state.RATINGS)+1:03d}"
-    state.RATINGS.append({
-        "id": rate_id, "task_id": task_id,
-        "patient_id": patient_id, "patient_name": patient_name,
-        "uploader_id": uploader_id, "stars": stars, "message_text": message,
-        "voice_url": None, "timestamp": ts, "read": False,
-    })
-
-    if uploader_id:
-        uploader_ratings = [r for r in state.RATINGS if r.get("uploader_id") == uploader_id and r.get("stars", 0) > 0]
-        if uploader_ratings:
-            avg = sum(r["stars"] for r in uploader_ratings) / len(uploader_ratings)
-            _increment_stats(uploader_id, points=stars * 10,
-                             week_points=stars * 10, month_points=stars * 10)
-
-    freq_id = None
-    if add_friend and uploader_id:
-        try:
-            already = db.are_friends(patient_id, uploader_id)
-        except Exception:
-            import fake_db as fdb
-            already = any(
-                (fs["user1_id"] == patient_id and fs["user2_id"] == uploader_id) or
-                (fs["user1_id"] == uploader_id and fs["user2_id"] == patient_id)
-                for fs in fdb.FRIENDSHIPS
-            )
-        pending_req = any(
-            r.get("from_id") == patient_id and r.get("to_id") == uploader_id
-            and r.get("status") == "pending"
-            for r in state.FRIEND_REQUEST_CACHE
-        )
-        if not already and not pending_req:
-            freq_id = f"freq_{len(state.FRIEND_REQUEST_CACHE)+1:03d}"
-            state.FRIEND_REQUEST_CACHE.append({
-                "id": freq_id, "from_id": patient_id,
-                "from_name": f"{patient_name}（病患）",
-                "to_id": uploader_id,
-                "message": message or "希望成為朋友！",
-                "status": "pending", "timestamp": ts,
-            })
-            try:
-                db.create_friend_request(patient_id, uploader_id, ts)
-            except Exception:
-                import fake_db as fdb
-                fdb.FRIEND_REQUESTS.append({
-                    "id": freq_id, "from_id": patient_id,
-                    "from_name": f"{patient_name}（病患）", "to_id": uploader_id,
-                    "message": message or "希望成為朋友！",
-                    "status": "pending", "timestamp": ts,
-                })
-
-    if task and task.get("status") in ("review", "completed"):
-        _update_task(task_id, status="adopted")
-
-    return {"ok": True, "rate_id": rate_id, "freq_id": freq_id}
-
-
-@router.post("/api/crowd/rate/{rate_id}/voice")
-async def attach_rating_voice(rate_id: str, file: UploadFile = File(...)):
-    allowed = {".webm", ".ogg", ".mp3", ".m4a", ".wav"}
-    ext = os.path.splitext(file.filename or "audio.webm")[-1].lower() or ".webm"
-    if ext not in allowed:
-        ext = ".webm"
-    save_name = f"voice_{rate_id}{ext}"
-    save_path = os.path.join(UPLOAD_DIR, save_name)
-    with open(save_path, "wb") as f:
-        shutil.copyfileobj(file.file, f)
-    voice_url = f"/uploads/{save_name}"
-    rate = next((r for r in state.RATINGS if r["id"] == rate_id), None)
-    if rate:
-        rate["voice_url"] = voice_url
-    return {"ok": True, "voice_url": voice_url}
 
 
 # ════════════════════════════════════════════════
@@ -644,7 +496,7 @@ def get_notifications(user_id: str):
         patient_bed = user.get("bed", "")
         tasks = _get_all_tasks()
         for task in tasks:
-            if task.get("status") not in ("review", "adopted", "pending_ai", "completed"):
+            if task.get("status") not in ("adopted", "pending_ai", "completed"):
                 continue
             if not (task.get("video_url") or task.get("youtube_vid")):
                 continue

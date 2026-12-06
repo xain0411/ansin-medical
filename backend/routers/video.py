@@ -290,8 +290,6 @@ async def analyze_video_content(task_id: str):
                 }
 
     try:
-        import numpy as np
-
         # ── 1. 視覺 CLIP 推論 ──────────────────────────────────
         loop = asyncio.get_event_loop()
         vis_result = await loop.run_in_executor(

@@ -9,29 +9,6 @@ class LoginRequest(BaseModel):
     bed: Optional[str] = None
 
 
-class RegisterRequest(BaseModel):
-    name: str
-    account: str
-    password: str
-    phone: str
-    role: str = "patient"
-    regBed: Optional[str] = None
-    regDept: Optional[str] = None
-
-
-class ForgotPasswordRequest(BaseModel):
-    account: str
-    method: str = "sms"   # "sms" | "email"
-    role: str = "patient"
-
-
-class ResetPasswordRequest(BaseModel):
-    account: str
-    new_password: str
-    otp: str
-    role: str = "patient"
-
-
 class PatientMessage(BaseModel):
     patient_id: str
     bed: str
@@ -75,26 +52,6 @@ class EtaNoticeRequest(BaseModel):
     doctor_id: str = ""
 
 
-class StarToggleRequest(BaseModel):
-    star_color: str
-
-
-class PrescriptionRequest(BaseModel):
-    bed: str
-    patient_name: str
-    visual_type: str
-    location_hint: str
-    doctor_note: str
-    doctor_id: Optional[str] = None
-
-
-class PrescriptionReviewRequest(BaseModel):
-    task_id: str
-    action: str   # "approve" | "reject"
-    doctor_id: str = "doctor_001"
-    reject_reason: str = ""
-
-
 class YoutubeSubmitRequest(BaseModel):
     task_id: str
     youtube_url: str
@@ -108,11 +65,6 @@ class SpotRequest(BaseModel):
     requested_by: str
     lat: Optional[float] = None
     lng: Optional[float] = None
-
-
-class PointsRequest(BaseModel):
-    points: int
-    reason: str = ""
 
 
 class FinalizePointsRequest(BaseModel):
@@ -136,14 +88,6 @@ class EmotionAlertIn(BaseModel):
     emotion_label: str
     confidence: float
     doctor_id: str = ""
-
-
-class LLMRecommendDeptRequest(BaseModel):
-    raw_text: str
-
-
-class LLMRewriteRequest(BaseModel):
-    raw_text: str
 
 
 class EmpathyRewriteRequest(BaseModel):

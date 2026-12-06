@@ -89,3 +89,13 @@
 .fx-face:hover { transform: scale(1.08); border-color: #8e7cc3; }
 
 #moodTrackCard canvas { max-height: 220px; }
+
+/* 醫師身分選擇 */
+.fx-pick { display: flex; flex-direction: column; gap: 10px; }
+.fx-pick button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  padding: 14px 16px; border: 2px solid #e3ebf7; border-radius: 14px; background: #f6f9ff; cursor: pointer;
+  font-family: inherit; }
+.fx-pick button:hover { border-color: #5b8dd9; }
+.fx-pick b { font-size: 1.05rem; color: #2c5aa0; }
+.fx-pick span { font-size: .85rem; color: #555; }
+.fx-pick em { font-style: normal; font-size: .78rem; color: #888; }

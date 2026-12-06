@@ -15,12 +15,7 @@ const api = {
     return res.json();
   },
 
-  // ── 任意視界（舊版 fake pins，保持向後相容）─────
-  async getMapPins() {
-    const res = await fetch(`${BASE_URL}/api/map/pins`);
-    return res.json();
-  },
-
+  // ── 任意視界 ─────────────────────────────────
   async createSpotRequest(location, description, specialReqs, requestedBy, lat, lng) {
     const res = await fetch(`${BASE_URL}/api/spot-request`, {
       method: "POST",
@@ -34,21 +29,6 @@ const api = {
         lng: lng,
       }),
     });
-    return res.json();
-  },
-
-  // ── 任意視界（真實 Twipcam API）──────────────
-  /**
-   * 查詢附近 Twipcam 攝影機（後端 proxy 至 twipcam.com）
-   * @param {number} lat 緯度
-   * @param {number} lon 經度
-   * @returns {Promise<{cameras: Array}>}
-   */
-  async getTwipcamNearby(lat = 25.0330, lon = 121.5654) {
-    const res = await fetch(
-      `${BASE_URL}/api/twipcam/nearby?lat=${lat}&lon=${lon}&limit=30`
-    );
-    if (!res.ok) throw new Error("Twipcam API 失敗");
     return res.json();
   },
 
@@ -85,11 +65,6 @@ const api = {
   },
 
   // ── 醫聲相伴（病患端）───────────────────────
-  async getDoctors() {
-    const res = await fetch(`${BASE_URL}/api/doctors`);
-    return res.json();
-  },
-
   async getPatientMessages(patientId) {
     const res = await fetch(`${BASE_URL}/api/messages/${patientId}`);
     return res.json();
@@ -113,15 +88,6 @@ const api = {
     return res.json();
   },
 
-  async recommendDept(text) {
-    const res = await fetch(`${BASE_URL}/api/llm/recommend-dept`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ raw_text: text }),
-    });
-    return res.json();
-  },
-
   // ── 醫聲相伴（醫生端）───────────────────────
   async getPendingPatients(hospital = "", doctorType = "", doctorId = "") {
     const params = new URLSearchParams();
@@ -130,15 +96,6 @@ const api = {
     if (doctorId)   params.set('doctor_id',   doctorId);
     const qs = params.toString();
     const res = await fetch(`${BASE_URL}/api/doctor/pending${qs ? '?' + qs : ''}`);
-    return res.json();
-  },
-
-  async togglePatientStar(bed, color) {
-    const res = await fetch(`${BASE_URL}/api/doctor/pending/${encodeURIComponent(bed)}/star`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ star_color: color }),
-    });
     return res.json();
   },
 
@@ -152,15 +109,6 @@ const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message_id: messageId, reply_text: replyText, reply_eta: replyEta }),
-    });
-    return res.json();
-  },
-
-  async llmRewrite(rawText) {
-    const res = await fetch(`${BASE_URL}/api/llm/rewrite`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ raw_text: rawText }),
     });
     return res.json();
   },
@@ -195,26 +143,6 @@ const api = {
     return res.json();
   },
 
-  async completeTask(taskId) {
-    const res = await fetch(`${BASE_URL}/api/crowd/tasks/${taskId}/complete`, {
-      method: "POST",
-    });
-    return res.json();
-  },
-
-  async getRewards() {
-    const res = await fetch(`${BASE_URL}/api/crowd/rewards`);
-    return res.json();
-  },
-
-  async redeemReward(userId, rewardId) {
-    const res = await fetch(`${BASE_URL}/api/crowd/redeem/${encodeURIComponent(userId)}/${encodeURIComponent(rewardId)}`, {
-      method: "POST",
-    });
-    if (!res.ok) throw new Error("兌換失敗");
-    return res.json();
-  },
-
   /**
    * 上傳影片（真實 multipart/form-data，帶進度回調）
    * @param {string} taskId 對應的任務 ID
@@ -229,16 +157,6 @@ const api = {
 
   async getUserRewards(userId) {
     const res = await fetch(`${BASE_URL}/api/leaderboard/rewards/${encodeURIComponent(userId)}`);
-    return res.json();
-  },
-
-  async analyzeVideoContent(taskId) {
-    const res = await fetch(`${BASE_URL}/api/video/analyze/${encodeURIComponent(taskId)}`);
-    return res.json();
-  },
-
-  async getVideoModelStatus() {
-    const res = await fetch(`${BASE_URL}/api/video/model-status`);
     return res.json();
   },
 
@@ -273,51 +191,6 @@ const api = {
       xhr.onerror = () => reject(new Error("網路錯誤"));
       xhr.send(formData);
     });
-  },
-
-  // ── 評分 / 通知 / 好友 / 聊天 ─────────────────────
-  async rateVideo(taskId, patientId, stars, messageText, addFriend) {
-    const res = await fetch(`${BASE_URL}/api/crowd/rate`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ task_id: taskId, patient_id: patientId, stars, message_text: messageText, add_friend: addFriend }),
-    });
-    if (!res.ok) throw new Error("評分失敗");
-    return res.json();
-  },
-
-  async getNotifications(userId) {
-    const res = await fetch(`${BASE_URL}/api/notifications/${encodeURIComponent(userId)}`);
-    return res.json();
-  },
-
-  async respondFriendRequest(requestId, action) {
-    const res = await fetch(`${BASE_URL}/api/friend/respond`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ request_id: requestId, action }),
-    });
-    return res.json();
-  },
-
-  async getFriendList(userId) {
-    const res = await fetch(`${BASE_URL}/api/friend/list/${encodeURIComponent(userId)}`);
-    return res.json();
-  },
-
-  async getChatMessages(userId, otherId) {
-    const res = await fetch(`${BASE_URL}/api/chat/${encodeURIComponent(userId)}/${encodeURIComponent(otherId)}`);
-    return res.json();
-  },
-
-  async sendChatMessage(fromId, toId, text) {
-    const res = await fetch(`${BASE_URL}/api/chat/send`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ from_id: fromId, to_id: toId, text }),
-    });
-    if (!res.ok) throw new Error("訊息送出失敗");
-    return res.json();
   },
 
 };

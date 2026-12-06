@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import os
 import json
-import time
 from contextlib import contextmanager
 from typing import Optional
 
@@ -120,17 +119,6 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     to_id      TEXT,
     content    TEXT,
     timestamp  TEXT
-);
-
-CREATE TABLE IF NOT EXISTS prescriptions (
-    id          SERIAL PRIMARY KEY,
-    patient_id  TEXT,
-    doctor_id   TEXT,
-    visual_type TEXT,
-    description TEXT,
-    task_id     TEXT,
-    created_at  TEXT,
-    extra       JSONB
 );
 
 -- ── demo 新功能 ────────────────────────────────────────────────
@@ -387,49 +375,6 @@ def get_all_users() -> dict:
             entry = {"id": uid, **u, **extra}
             result[uid] = entry
         return result
-
-
-def create_user(user_id: str, name: str, role: str, phone: str, password: str,
-                bed: str = "", hospital: str = "", extra: dict = None):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            """INSERT INTO users (user_id, name, role, hospital, bed, phone, password, extra)
-               VALUES (%s,%s,%s,%s,%s,%s,%s,%s)""",
-            (user_id, name, role, hospital, bed, phone, password,
-             json.dumps(extra or {}, ensure_ascii=False)),
-        )
-
-
-def set_user_otp(user_id: str, otp: str, expires: int):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "UPDATE users SET otp=%s, otp_expires=%s WHERE user_id=%s",
-            (otp, expires, user_id),
-        )
-
-
-def verify_and_clear_otp(user_id: str, otp: str) -> bool:
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT otp, otp_expires FROM users WHERE user_id=%s", (user_id,))
-        row = cur.fetchone()
-        if not row:
-            return False
-        stored_otp, expires = row
-        if stored_otp != otp:
-            return False
-        if expires and int(time.time()) > expires:
-            return False
-        cur.execute("UPDATE users SET otp=NULL, otp_expires=NULL WHERE user_id=%s", (user_id,))
-        return True
-
-
-def update_user_password(user_id: str, pw_hash: str):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("UPDATE users SET password=%s WHERE user_id=%s", (pw_hash, user_id))
 
 
 # ══════════════════════════════════════════════════════════════
@@ -699,26 +644,6 @@ def get_all_stats() -> dict:
         return {row[0]: dict(zip(cols, row)) for row in cur.fetchall()}
 
 
-def upsert_stats(user_id: str, **kwargs):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute("SELECT user_id FROM crowd_stats WHERE user_id=%s", (user_id,))
-        if cur.fetchone():
-            if kwargs:
-                sets = ", ".join(f"{k}=%s" for k in kwargs)
-                cur.execute(
-                    f"UPDATE crowd_stats SET {sets} WHERE user_id=%s",
-                    (*kwargs.values(), user_id),
-                )
-        else:
-            fields = ["user_id"] + list(kwargs.keys())
-            values = [user_id] + list(kwargs.values())
-            cur.execute(
-                f"INSERT INTO crowd_stats ({','.join(fields)}) VALUES ({','.join(['%s']*len(fields))})",
-                values,
-            )
-
-
 def increment_stats(user_id: str, points: int = 0, completed: int = 0,
                     week_points: int = 0, month_points: int = 0):
     with get_conn() as conn:
@@ -770,20 +695,6 @@ def get_friend_requests(to_id: str) -> list:
         )
         cols = [d[0] for d in cur.description]
         return [dict(zip(cols, r)) for r in cur.fetchall()]
-
-
-def create_friend_request(from_id: str, to_id: str, created_at: str):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT id FROM friends WHERE user_id=%s AND friend_id=%s",
-            (from_id, to_id),
-        )
-        if not cur.fetchone():
-            cur.execute(
-                "INSERT INTO friends (user_id, friend_id, status, created_at) VALUES (%s,%s,'pending',%s)",
-                (from_id, to_id, created_at),
-            )
 
 
 def respond_friend_request(request_id: int, action: str, created_at: str):
@@ -850,41 +761,3 @@ def count_unread_chat(to_id: str) -> int:
         cur.execute("SELECT COUNT(*) FROM chat_messages WHERE to_id=%s", (to_id,))
         return cur.fetchone()[0]
 
-
-# ══════════════════════════════════════════════════════════════
-# CRUD — prescriptions
-# ══════════════════════════════════════════════════════════════
-
-def get_prescriptions_by_bed(bed: str) -> list:
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT * FROM prescriptions WHERE extra::text LIKE %s ORDER BY created_at",
-            (f"%{bed}%",),
-        )
-        cols = [d[0] for d in cur.description]
-        results = []
-        for row in cur.fetchall():
-            p = dict(zip(cols, row))
-            extra = p.get("extra", {})
-            if isinstance(extra, str):
-                extra = json.loads(extra)
-            results.append({**extra, "id": p["id"], "patient_id": p["patient_id"],
-                             "doctor_id": p["doctor_id"], "visual_type": p["visual_type"],
-                             "description": p["description"], "task_id": p["task_id"],
-                             "created_at": p["created_at"]})
-        return results
-
-
-def create_prescription(patient_id: str, doctor_id: str, visual_type: str,
-                        description: str, task_id: str, created_at: str,
-                        extra: dict = None):
-    with get_conn() as conn:
-        cur = conn.cursor()
-        cur.execute(
-            """INSERT INTO prescriptions
-               (patient_id, doctor_id, visual_type, description, task_id, created_at, extra)
-               VALUES (%s,%s,%s,%s,%s,%s,%s)""",
-            (patient_id, doctor_id, visual_type, description, task_id, created_at,
-             json.dumps(extra or {}, ensure_ascii=False)),
-        )

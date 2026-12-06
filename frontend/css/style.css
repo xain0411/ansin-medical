@@ -376,10 +376,6 @@ body {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
 }
 
-.font-size-dot {
-  display: none;
-}
-
 .font-size-label {
   font-size: 1em;
   font-weight: 800;
@@ -420,43 +416,6 @@ body {
   backdrop-filter: blur(10px);
 }
 
-/* ═══════════════════════════════════════════════════════
-   Form
-═══════════════════════════════════════════════════════ */
-.form-group {
-  margin-bottom: 10px;
-}
-
-.form-input {
-  width: 100%;
-  padding: 0.5em 0.9em;
-  /* 改為相對單位 */
-  border: 1.5px solid rgba(58, 123, 213, 0.18);
-  border-radius: var(--r-sm);
-  font-size: 1em;
-  /* 與環境字體同步放大 */
-  font-family: inherit;
-  background: rgba(255, 255, 255, 0.95);
-  color: var(--text-dark);
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.form-input:focus {
-  border-color: var(--blue-main);
-  box-shadow: 0 0 0 3px rgba(58, 123, 213, 0.12);
-}
-
-.form-input::placeholder {
-  color: #b0c4d8;
-}
-
-.login-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
-
 .btn {
   flex: 1;
   padding: 0.7em 0.85em;
@@ -490,12 +449,6 @@ body {
 
 .btn-secondary:hover {
   background: rgba(58, 123, 213, 0.14);
-}
-
-.btn-sm {
-  flex: none;
-  padding: 6px 14px;
-  font-size: 0.82rem;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -619,22 +572,6 @@ body {
 .role-card.nurse .role-name {
   color: var(--pink-dark);
 }
-
-/* 護理師端統計卡 */
-.nurse-stat-card {
-  flex: 1;
-  min-width: 80px;
-  background: #fff;
-  border-radius: 12px;
-  padding: 10px 12px;
-  text-align: center;
-  box-shadow: 0 2px 8px rgba(0,0,0,.08);
-  border-left: 4px solid var(--green);
-}
-.nurse-stat-card.urgent { border-left-color: #e53935; }
-.nurse-stat-card.warn   { border-left-color: #ff6f00; }
-.nurse-stat-num  { font-size: 1.6rem; font-weight: 900; color: var(--text-dark); }
-.nurse-stat-label{ font-size: .72rem; color: var(--text-mid); margin-top:2px; }
 
 /* 護理師篩選按鈕 */
 .nurse-filter-btn {
@@ -794,21 +731,6 @@ body {
   color: rgba(255, 255, 255, 0.9);
 }
 
-#screen-role .topbar .font-size-dot {
-  background: rgba(255, 255, 255, 0.5);
-}
-
-[data-font-size] #screen-role .topbar .font-size-dot {
-  background: rgba(255, 255, 255, 0.5);
-}
-
-#screen-role .topbar [data-font-size="small"] .font-size-dot:nth-child(1),
-#screen-role .topbar [data-font-size="medium"] .font-size-dot:nth-child(1),
-#screen-role .topbar [data-font-size="medium"] .font-size-dot:nth-child(2),
-#screen-role .topbar [data-font-size="large"] .font-size-dot {
-  background: white;
-}
-
 /* ═══════════════════════════════════════════════════════
    SCREEN 1 — 登入頁
    背景：對應角色顏色的輕柔漸層
@@ -836,24 +758,6 @@ body {
 
 #screen-crowd-login {
   background: linear-gradient(160deg, #fff5e0 0%, #ffe9b0 40%, #fffaf0 100%);
-}
-
-.login-card {
-  width: 100%;
-  max-width: min(90vw, 24rem);
-  padding: 20px 22px 18px;
-}
-
-.login-header {
-  text-align: center;
-  margin-bottom: 12px;
-}
-
-.login-header h2 {
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text-dark);
-  margin-top: 6px;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -924,10 +828,6 @@ body {
 .welcome-panel p {
   color: var(--text-light);
   font-size: 0.95rem;
-}
-
-.patient-home-title {
-  display: none;
 }
 
 .func-cards {
@@ -1400,73 +1300,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.map-mock {
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(135deg, #c8e8a8 0%, #b8d898 100%);
-  position: relative;
-  overflow: hidden;
-}
-
-.map-mock::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(100, 140, 80, 0.3) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(100, 140, 80, 0.3) 1px, transparent 1px);
-  background-size: 34px 34px;
-}
-
-.map-road-h {
-  position: absolute;
-  height: 13px;
-  background: rgba(255, 255, 255, 0.75);
-  border-radius: 3px;
-}
-
-.map-road-v {
-  position: absolute;
-  width: 13px;
-  background: rgba(255, 255, 255, 0.75);
-  border-radius: 3px;
-}
-
-.map-pin {
-  position: absolute;
-  width: 26px;
-  height: 26px;
-  background: var(--red-accent);
-  border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg);
-  box-shadow: 0 3px 10px rgba(232, 84, 84, 0.45);
-  cursor: pointer;
-  transition: transform 0.2s;
-  border: 2px solid white;
-}
-
-.map-pin::after {
-  content: '';
-  position: absolute;
-  inset: 5px;
-  background: white;
-  border-radius: 50%;
-}
-
-.map-pin:hover {
-  transform: rotate(-45deg) scale(1.25);
-}
-
-.map-pin.blue {
-  background: var(--blue-main);
-  box-shadow: 0 3px 10px rgba(58, 123, 213, 0.45);
-}
-
-.map-pin.green {
-  background: var(--green-main);
-  box-shadow: 0 3px 10px rgba(56, 178, 122, 0.45);
-}
-
 /* ═══════════════════════════════════════════════════════
    Modal
 ═══════════════════════════════════════════════════════ */
@@ -1536,15 +1369,6 @@ body {
   color: var(--text-mid);
   display: block;
   margin-bottom: 5px;
-}
-
-.modal-field .field-val {
-  background: #f5f8ff;
-  border-radius: 8px;
-  padding: 10px 14px;
-  font-size: 0.9rem;
-  color: var(--text-dark);
-  font-weight: 600;
 }
 
 .modal-field textarea {
@@ -1955,26 +1779,6 @@ body {
   border-color: rgba(150, 210, 255, 0.45);
 }
 
-.doctor-stat-pill.rx-pill {
-  background: rgba(231, 76, 60, 0.22);
-  border-color: rgba(255, 140, 130, 0.45);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
-}
-
-.doctor-stat-pill.rx-pill:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(231, 76, 60, 0.35);
-}
-
-.dsp-val.rx-val {
-  color: #ffb3ae;
-}
-
-@keyframes rxPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
-  50%       { box-shadow: 0 0 0 6px rgba(231, 76, 60, 0.25); }
-}
-
 .dsp-icon {
   font-size: 1.1em;
   margin-bottom: 0.15em;
@@ -1991,14 +1795,9 @@ body {
   color: #ffb3b3;
 }
 
-.dsp-val.wait-val {
-  font-size: 0.95em;
-}
-
 .dsp-val.unread-val {
   color: #a8d8ff;
 }
-
 
 .dsp-label {
   font-size: 0.62em;
@@ -2162,47 +1961,6 @@ body {
   white-space: nowrap;
 }
 
-/* ── 優先等級標籤按鈕（取代舊星星） ─────────── */
-.priority-badge {
-  padding: 5px 11px;
-  border-radius: 20px;
-  font-size: 0.72em;
-  font-weight: 800;
-  cursor: pointer;
-  border: 1.5px solid transparent;
-  transition: all 0.18s;
-  white-space: nowrap;
-  font-family: inherit;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.priority-badge.none {
-  background: #f0f0f0;
-  color: #999;
-  border-color: #e0e0e0;
-}
-
-.priority-badge.none:hover {
-  background: #ffe8e8;
-  color: #c0392b;
-  border-color: #ffb3b3;
-}
-
-.priority-badge.red {
-  background: #fff1f0;
-  color: #c0392b;
-  border-color: #ffb3b3;
-  box-shadow: 0 2px 8px rgba(192,57,43,0.15);
-}
-
-.priority-badge.yellow {
-  background: #fffbf0;
-  color: #a0680a;
-  border-color: #ffd57e;
-  box-shadow: 0 2px 8px rgba(160,104,10,0.13);
-}
-
 /* ── 待辦列左側優先指示條 ─────────────────────── */
 .todo-row {
   border-left: 4px solid transparent;
@@ -2294,12 +2052,6 @@ body {
   border-color: var(--blue-main);
   color: white;
 }
-.eta-set-label {
-  font-size: .72rem;
-  color: #27ae60;
-  font-weight: 700;
-  margin-left: 2px;
-}
 
 /* ═══════════════════════════════════════════════════════
    SCREEN 6 — 醫生回覆（重新設計）
@@ -2341,7 +2093,6 @@ body {
 [data-font-size="medium"] .reply-left { flex-basis: min(310px, 33%); }
 /* 字體大時縮小各卡片 padding，減少垂直佔用 */
 [data-font-size="large"]  .rp-info-card  { padding: 12px; }
-[data-font-size="large"]  .rp-history-section,
 [data-font-size="large"]  .rp-chart-section { padding: 8px 10px; }
 [data-font-size="large"]  #emotionChartCanvas { height: 80px !important; }
 
@@ -2422,19 +2173,6 @@ body {
   border-color: rgba(255,210,100,0.4);
 }
 
-/* ── 留言歷史 ──────────────────────────────────── */
-.rp-history-section {
-  background: var(--card-bg);
-  border-radius: 16px;
-  box-shadow: 0 4px 16px rgba(58, 123, 213, 0.08);
-  border: 1px solid rgba(58, 123, 213, 0.10);
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  overflow: hidden;
-}
-
 .rp-section-title {
   padding: 12px 16px;
   font-size: 0.82rem;
@@ -2443,60 +2181,6 @@ body {
   border-bottom: 1px solid rgba(0,0,0,0.05);
   background: linear-gradient(135deg, #f5f7ff, #eef1fa);
   flex-shrink: 0;
-}
-
-.rp-history-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.rp-history-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1.5px solid rgba(0,0,0,0.06);
-  background: #fafcff;
-  font-size: 0.82rem;
-}
-
-.rp-history-item.replied {
-  opacity: 0.6;
-}
-
-.rp-hi-top {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-
-.rp-hi-emoji { font-size: 1rem; flex-shrink: 0; }
-
-.rp-hi-text {
-  font-weight: 600;
-  color: var(--text-dark);
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.rp-hi-time {
-  font-size: 0.68rem;
-  color: #999;
-  white-space: nowrap;
-}
-
-.rp-hi-reply {
-  font-size: 0.75rem;
-  color: #38b27a;
-  margin-top: 3px;
-  padding-left: 22px;
-  line-height: 1.5;
 }
 
 /* ── 右側：回覆區 ──────────────────────────────── */
@@ -2607,13 +2291,6 @@ body {
   flex-shrink: 0;
 }
 
-.qr-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--text-light);
-  white-space: nowrap;
-}
-
 .qr-chip {
   padding: 6px 14px;
   border-radius: 20px;
@@ -2662,29 +2339,6 @@ body {
 .reply-textarea:focus {
   border-color: var(--blue-main);
   box-shadow: 0 0 0 3px rgba(58, 123, 213, 0.10);
-}
-
-.reply-eta-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 6px 0;
-}
-.reply-eta-label {
-  font-size: 0.78rem;
-  color: #e67e22;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.reply-eta-select {
-  font-size: 0.78rem;
-  border: 1.5px solid #f0c27f;
-  border-radius: 8px;
-  padding: 3px 8px;
-  background: #fffbf5;
-  color: #7a4f00;
-  cursor: pointer;
-  font-family: inherit;
 }
 
 .reply-actions {
@@ -2800,48 +2454,6 @@ body {
   overflow: hidden;
 }
 
-.crowd-layout {
-  width: 100%;
-  max-width: 700px;
-  display: flex;
-  gap: 14px;
-  flex-direction: column;
-  align-items: stretch;
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
-
-.crowd-stats {
-  width: 100%;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(255, 252, 245, 0.95));
-  border-radius: var(--r);
-  box-shadow: var(--shadow-orange);
-  padding: 16px 22px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-  border: 1px solid rgba(245, 166, 35, 0.15);
-}
-
-.stat-item {
-  text-align: center;
-}
-
-.stat-val {
-  font-size: 1.7rem;
-  font-weight: 900;
-  color: var(--blue-dark);
-}
-
-.stat-label {
-  font-size: 0.75rem;
-  color: var(--text-light);
-  margin-top: 2px;
-}
-
 .point-badge {
   background: linear-gradient(135deg, #ffc83a, var(--orange-main));
   color: white;
@@ -2850,24 +2462,6 @@ body {
   font-size: 1rem;
   font-weight: 800;
   box-shadow: var(--shadow-orange);
-}
-
-.task-list {
-  width: 100%;
-  background: var(--card-bg);
-  border-radius: var(--r);
-  box-shadow: var(--shadow);
-  overflow: hidden;
-  border: 1px solid rgba(245, 166, 35, 0.12);
-}
-
-.task-list-header {
-  padding: 11px 18px;
-  background: linear-gradient(135deg, #fff8ec, #fef3d0);
-  border-bottom: 1px solid rgba(245, 166, 35, 0.15);
-  font-size: 0.9rem;
-  font-weight: 800;
-  color: var(--orange-dark);
 }
 
 .task-row {
@@ -2925,41 +2519,6 @@ body {
 
 .task-pts.bonus::after {
   content: ' ★';
-}
-
-.upload-area {
-  width: 100%;
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: var(--r);
-  box-shadow: var(--shadow);
-  padding: 22px;
-  border: 2.5px dashed rgba(245, 166, 35, 0.35);
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.upload-area:hover {
-  border-color: var(--orange-main);
-  background: var(--orange-bg);
-  transform: scale(1.01);
-}
-
-.upload-icon {
-  font-size: 2.4rem;
-  margin-bottom: 8px;
-}
-
-.upload-text {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: var(--orange-dark);
-}
-
-.upload-sub {
-  font-size: 0.75rem;
-  color: var(--text-light);
-  margin-top: 4px;
 }
 
 /* ═══════════════════════════════════════════════════════
@@ -3098,7 +2657,6 @@ body {
   }
   .reply-left         { flex: 0 0 auto; min-width: 0; }
   .reply-right        { overflow-y: visible; flex: unset; }
-  .rp-history-section { max-height: 180px; }
 }
 
 /* ── 手機橫式 / 大手機 (≤ 600px) ───────────────── */
@@ -3136,10 +2694,6 @@ body {
   /* ── 角色選擇 ── */
   .role-card { width: 92vw; }
 
-  /* ── 登入頁面 ── */
-  .login-actions { flex-wrap: wrap; }
-  .login-actions .btn { min-width: 0; }
-
   /* ── 病患首頁 ── */
   .patient-dashboard { padding: 0 8px 8px; }
   .welcome-panel h2  { font-size: 1.1rem; }
@@ -3154,7 +2708,6 @@ body {
   .history-item       { padding: 9px 10px; font-size: 0.82em; }
   .emotion-grid       { gap: 8px; padding: 10px; }
   .emotion-btn        { padding: 12px 6px; font-size: 0.76em; }
-  .emotion-btn .emotion-icon { font-size: 1.7em; }
   .emotion-text-input { font-size: 0.84rem; padding: 8px 10px; }
   .emotion-input-row  { padding: 8px; gap: 6px; }
   .voice-input-btn    { width: 36px; height: 36px; font-size: 1rem; }
@@ -3185,7 +2738,6 @@ body {
   .todo-row   { padding: 0.65em 0.85em; }
   .todo-room  { font-size: 0.82em; }
   .todo-emotion { font-size: 0.7em; }
-  .priority-badge { font-size: 0.67em; padding: 4px 7px; }
   .view-btn       { font-size: 0.71em; padding: 5px 7px; }
 
   /* ── 醫生回覆 ── */
@@ -3193,7 +2745,6 @@ body {
   .rp-info-card   { padding: 12px; }
   .rp-avatar      { width: 42px; height: 42px; font-size: 1.25rem; }
   .rp-name        { font-size: 1rem; }
-  .rp-history-section { max-height: 140px; }
   .quick-reply-row { flex-wrap: wrap; padding: 8px 10px; gap: 5px; }
   .qr-chip        { font-size: 0.7em; }
   .reply-textarea { min-height: 80px; font-size: 0.86rem; }
@@ -3205,7 +2756,6 @@ body {
   .anyview-col        { min-height: 110px; }
   .anyview-col:first-child { min-height: 130px; }
   .anyview-guide  { gap: 4px; padding: 0.3em 0.6em; }
-  .btn-ai, .btn-mute { font-size: 0.75em; padding: 5px 9px; }
   .vc-btn { padding: 6px 12px; font-size: 0.78rem; }
 
   /* ── 群眾端 ── */
@@ -3214,7 +2764,6 @@ body {
   .achieve-stat-val   { font-size: 1.4rem; }
   .achieve-stat-card, .achieve-level { padding: 10px 12px; }
   .task-row           { padding: 10px 12px; font-size: 0.9em; }
-  .task-list-header   { padding: 10px 14px; }
 
   /* ── 通用觸控目標 ── */
   .view-btn, .send-reply-btn, .mic-btn,
@@ -3257,7 +2806,6 @@ body {
 
   /* 醫生端回覆：左側壓縮 */
   .reply-layout { flex-direction: column; overflow-y: auto; padding: 8px; gap: 8px; }
-  .rp-history-section { max-height: 100px; }
 
   /* 影像控制按鈕列縮小 */
   .vc-btn { padding: 5px 10px; font-size: 0.75rem; }
@@ -3442,15 +2990,6 @@ body {
   overflow: hidden;
 }
 
-.crowd-tasks-panel .task-list-header {
-  margin: 0 0 10px;
-  padding: 0 0 10px;
-  border-bottom: 1.5px solid rgba(245, 166, 35, 0.2);
-  font-size: 0.88rem;
-  font-weight: 800;
-  color: #555;
-}
-
 .crowd-tasks-panel #taskList {
   flex: 1;
   overflow-y: auto;
@@ -3595,17 +3134,6 @@ body {
   font-size: 0.84rem;
 }
 
-.share-task-preview .stp-loc {
-  font-weight: 800;
-  color: var(--text-dark);
-  margin-bottom: 3px;
-}
-
-.share-task-preview .stp-desc {
-  color: var(--text-light);
-  font-size: 0.78rem;
-}
-
 .share-msg-wrap { margin-bottom: 12px; }
 
 .share-msg-label {
@@ -3689,23 +3217,6 @@ body {
   color: #555;
 }
 
-.share-friend-btn {
-  padding: 5px 12px;
-  background: linear-gradient(135deg, #06C755, #04a144);
-  color: white;
-  border: none;
-  border-radius: 20px;
-  font-size: 0.74rem;
-  font-weight: 800;
-  cursor: pointer;
-  font-family: inherit;
-  white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(6,199,85,0.3);
-  transition: transform 0.15s;
-}
-
-.share-friend-btn:hover { transform: scale(1.04); }
-
 .reward-section {
   background: linear-gradient(135deg, #fffbf0, #fff8e5);
   border-radius: 12px;
@@ -3740,8 +3251,6 @@ body {
   background: rgba(240,255,245,0.9);
 }
 
-.reward-tier-row.locked { opacity: 0.7; cursor: default; }
-
 .rt-icon { font-size: 1.3em; flex-shrink: 0; }
 
 .rt-info { flex: 1; min-width: 0; }
@@ -3756,11 +3265,6 @@ body {
   font-size: 0.68rem;
   color: #999;
   margin-top: 1px;
-}
-
-.rt-status {
-  font-size: 0.75em;
-  flex-shrink: 0;
 }
 
 .rt-btn {
@@ -3872,59 +3376,12 @@ body {
   margin-bottom: 12px;
 }
 
-/* ── AI 品質分析 & 相機拍攝 ──────────────────────── */
-.ai-quality-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.ai-quality-item .ai-qi-icon { font-size: 0.85rem; }
-.ai-quality-item .ai-qi-label { flex: 1; }
-.ai-quality-item .ai-qi-bar {
-  width: 80px;
-  height: 5px;
-  background: rgba(0,0,0,0.08);
-  border-radius: 4px;
-  overflow: hidden;
-}
-.ai-quality-item .ai-qi-fill {
-  height: 100%;
-  border-radius: 4px;
-  transition: width 0.7s;
-}
-.ai-qi-fill.good  { background: #2d8f61; }
-.ai-qi-fill.warn  { background: #f5a623; }
-.ai-qi-fill.bad   { background: #e74c3c; }
-
 /* 相機預覽閃爍效果（錄影中） */
 @keyframes recPulse {
   0%, 100% { opacity: 1; }
   50%       { opacity: 0.5; }
 }
 #recTimer { animation: recPulse 1s ease-in-out infinite; }
-
-/* ── AI 情緒分析徽章 ───────────────────────────────── */
-.ai-sent-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 20px;
-  vertical-align: middle;
-  margin-left: 6px;
-}
-.ai-sent-neg {
-  background: rgba(231,76,60,0.12);
-  color: #e74c3c;
-  border: 1px solid rgba(231,76,60,0.3);
-}
-.ai-sent-pos {
-  background: rgba(45,143,97,0.12);
-  color: #2d8f61;
-  border: 1px solid rgba(45,143,97,0.3);
-}
 
 /* ── 情緒趨勢圖 ─────────────────────────────────────── */
 .rp-chart-section {
@@ -3938,90 +3395,6 @@ body {
 .rp-trend-badge {
   font-size: 0.75rem;
   font-weight: 700;
-}
-
-/* ── 開立視覺處方按鈕 ────────────────────────────────── */
-.btn-prescription {
-  width: 100%;
-  margin-top: 12px;
-  padding: 11px;
-  border-radius: 12px;
-  border: 2px solid #2d8f61;
-  background: rgba(45,143,97,0.06);
-  color: #2d8f61;
-  font-weight: 800;
-  font-size: 0.9rem;
-  cursor: pointer;
-  font-family: inherit;
-  transition: all 0.2s;
-}
-.btn-prescription:hover {
-  background: #2d8f61;
-  color: white;
-}
-
-/* ── 視覺處方 Modal ─────────────────────────────────── */
-.rx-modal-box {
-  max-width: 440px;
-  width: 92vw;
-  max-height: 90vh;
-  overflow-y: auto;
-}
-.rx-subtitle {
-  font-size: 0.8rem;
-  color: #888;
-  margin: -6px 0 12px;
-}
-.rx-ai-box {
-  background: rgba(108,92,231,0.06);
-  border: 1px solid rgba(108,92,231,0.2);
-  border-radius: 10px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
-}
-.rx-type-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin-bottom: 4px;
-}
-.rx-type-btn {
-  padding: 12px 8px;
-  border-radius: 12px;
-  border: 2px solid #eee;
-  background: #fafafa;
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  text-align: center;
-  transition: all 0.15s;
-  color: #444;
-}
-.rx-type-btn span { font-size: 0.72rem; color: #aaa; }
-.rx-type-btn:hover { border-color: #2d8f61; background: rgba(45,143,97,0.05); }
-.rx-type-btn.selected {
-  border-color: #2d8f61;
-  background: rgba(45,143,97,0.1);
-  color: #2d8f61;
-}
-.rx-type-btn.selected span { color: #2d8f61; }
-
-/* ── 處方任務徽章（群眾端） ─────────────────────────── */
-.rx-task-badge {
-  display: inline-block;
-  font-size: 0.65rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 20px;
-  background: rgba(45,143,97,0.12);
-  color: #2d8f61;
-  border: 1px solid rgba(45,143,97,0.25);
-  vertical-align: middle;
-  margin-left: 4px;
-}
-.rx-task-row {
-  border-left: 3px solid #2d8f61 !important;
 }
 
 /* ── 面板展開按鈕 ─────────────────────────────────── */
@@ -4105,7 +3478,6 @@ body {
   flex-shrink: 0;
 }
 .tc-card:hover { background: rgba(255,255,255,0.12); }
-.tc-card.playing { background: rgba(245,166,35,0.18); border-color: rgba(245,166,35,0.4); }
 .tc-card-thumb {
   width: 40px; height: 40px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
@@ -4146,22 +3518,6 @@ body {
             border-radius: 8px; padding: 1px 4px; margin-left: 3px; font-weight: 800; }
 .lb-streak { font-size: 0.68rem; color: #e74c3c; font-weight: 700; margin-left: 2px; }
 .lb-reward-tag { font-size: 0.85rem; }
-
-/* ═══════════════════════════════════════════════════════
-   評分 / 通知 / 好友 / 聊天  ── v17 新增
-═══════════════════════════════════════════════════════ */
-
-/* ── 星級評分 ───────────────────────────────────────── */
-.star-row {
-  display: flex; gap: 6px; justify-content: center;
-  font-size: 2rem; margin: 4px 0;
-}
-.star-btn {
-  color: #ddd; cursor: pointer; transition: color 0.15s, transform 0.1s;
-  user-select: none; -webkit-user-select: none;
-}
-.star-btn.active { color: #f5a623; }
-.star-btn:hover  { transform: scale(1.2); }
 
 /* ── 通知面板（從右側滑入） ───────────────────────── */
 .notif-overlay {
@@ -4287,9 +3643,6 @@ body {
 }
 .chat-bubble audio {
   max-width: 200px; height: 32px; margin-top: 4px; display: block;
-}
-.chat-name-tag {
-  font-size: 0.68rem; color: #aaa; margin-bottom: 2px; padding-left: 2px;
 }
 .chat-input-area {
   display: flex; align-items: center; gap: 6px; padding: 10px 12px;
@@ -4484,14 +3837,6 @@ body {
   height: clamp(34px, 4.2vw, 42px);
 }
 
-/* ── 留言紀錄 / 醫生回覆 歷史 最大高度 ──────────── */
-@media (max-width: 768px) {
-  .rp-history-section { max-height: clamp(130px, 22vh, 200px); }
-}
-@media (max-width: 480px) {
-  .rp-history-section { max-height: clamp(100px, 16vh, 145px); }
-}
-
 /* ── Toast 提示浮層位置 ──────────────────────────── */
 /* bottom: 28px 在小螢幕可能被底部導航遮住 */
 .toast { bottom: clamp(14px, 3.5vh, 32px); }
@@ -4506,10 +3851,6 @@ body {
   top:   clamp(10px, 1.8vh, 16px);
   right: clamp(10px, 1.8vw, 16px);
 }
-
-/* ── 護理師統計卡最小寬度 ───────────────────────── */
-/* min-width: 80px 4 欄同時出現在小手機會卡版面 */
-.nurse-stat-card { min-width: clamp(60px, 16vw, 100px); }
 
 /* ══ 眼動練習按鈕（topbar 內） ══════════════════════
    在小螢幕 topbar 空間不足時，縮短文字或隱藏         */

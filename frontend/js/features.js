@@ -410,6 +410,22 @@ async function renderMoodTracking(bed) {
 }
 
 // ════════════════════════════════════════════════════════
+// 醫師登入：選擇主治醫師或住院醫師（兩者看到的分流層級不同）
+// ════════════════════════════════════════════════════════
+function chooseDoctorAccount() {
+  const m = _modal('doctorPick', '👨‍⚕️ 選擇醫師身分', '主治醫師處理 L1–L2，住院醫師處理 L3',
+    'linear-gradient(135deg,#5b8dd9,#3a6dbf)', `
+      <div class="fx-pick">
+        <button data-id="doctor_004"><b>主治醫師</b><span>王主治醫師・骨科</span><em>🔴 L1 復甦急救・🟠 L2 危急</em></button>
+        <button data-id="doctor_001"><b>住院醫師</b><span>林醫師・骨科</span><em>🟡 L3 緊急</em></button>
+      </div>`, 420);
+  m.querySelectorAll('.fx-pick button').forEach((b) => (b.onclick = () => {
+    m.remove();
+    autoLogin(b.dataset.id, '123');
+  }));
+}
+
+// ════════════════════════════════════════════════════════
 // 掛到既有畫面
 // ════════════════════════════════════════════════════════
 document.getElementById('btnAnyView')?.addEventListener('click', _visionEnter);
