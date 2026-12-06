@@ -2,6 +2,7 @@
 # uv run uvicorn backend.main:app --reload --port 8001 --host 0.0.0.0
 
 """backend/main.py — FastAPI 進入點（精簡版）"""
+import asyncio
 import os
 import threading
 
@@ -17,6 +18,7 @@ from backend import database, state
 from backend.ws_manager import ws_mgr
 from backend.ml import clip, clap
 from backend.routers import auth, messages, crowd, camera, video
+from backend.routers import intake, summary, mood
 
 app = FastAPI(title="以病患為中心的智慧住院助理系統 API", version="0.2.0")
 
@@ -33,8 +35,18 @@ def _startup():
     database.init_db()
     state.seed_from_fake_db()
     # 背景預熱 CLIP / CLAP 模型，避免第一次請求等待過久
-    threading.Thread(target=clip._load_clip_models, daemon=True).start()
-    threading.Thread(target=clap._load_clap_model,  daemon=True).start()
+    # 兩個模型在同一條背景執行緒依序載入：平行載入會同時 import huggingface_hub，
+    # 偶發循環匯入錯誤導致兩個模型都載入失敗
+    def _warm_models():
+        clip._load_clip_models()
+        clap._load_clap_model()
+    threading.Thread(target=_warm_models, daemon=True).start()
+
+
+@app.on_event("startup")
+async def _start_summary_scheduler():
+    # 新功能 2：每天固定時間產生 24 小時需求摘要
+    asyncio.create_task(summary.scheduler_loop())
 
 # ── WebSocket ──────────────────────────────────────────
 @app.websocket("/ws/{user_id}")
@@ -70,3 +82,6 @@ app.include_router(messages.router)
 app.include_router(crowd.router)
 app.include_router(camera.router)
 app.include_router(video.router)
+app.include_router(intake.router)
+app.include_router(summary.router)
+app.include_router(mood.router)

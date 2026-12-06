@@ -132,6 +132,70 @@ CREATE TABLE IF NOT EXISTS prescriptions (
     created_at  TEXT,
     extra       JSONB
 );
+
+-- ── demo 新功能 ────────────────────────────────────────────────
+-- 1. AI 客服多輪追問
+CREATE TABLE IF NOT EXISTS intake_sessions (
+    id          SERIAL PRIMARY KEY,
+    patient_id  TEXT,
+    bed         TEXT,
+    status      TEXT DEFAULT 'asking',      -- asking / sent / escalated
+    transcript  JSONB DEFAULT '[]',
+    triage      JSONB,
+    message_id  INTEGER,
+    created_at  TIMESTAMPTZ DEFAULT now(),
+    updated_at  TIMESTAMPTZ DEFAULT now()
+);
+
+-- 2. 24 小時需求摘要（每位收件醫師一筆）
+CREATE TABLE IF NOT EXISTS daily_summaries (
+    id           SERIAL PRIMARY KEY,
+    doctor_id    TEXT,
+    patient_id   TEXT,
+    bed          TEXT,
+    patient_name TEXT,
+    content      JSONB,
+    period_start TIMESTAMPTZ,
+    period_end   TIMESTAMPTZ,
+    trigger      TEXT,                     -- scheduled / manual
+    read         BOOLEAN DEFAULT FALSE,
+    created_at   TIMESTAMPTZ DEFAULT now()
+);
+
+-- 3. 長期情緒追蹤
+CREATE TABLE IF NOT EXISTS mood_logs (
+    id          SERIAL PRIMARY KEY,
+    patient_id  TEXT,
+    source      TEXT,                      -- text / voice
+    score       INTEGER,                   -- 0-100，越高心情越好
+    label       TEXT,
+    note        TEXT,
+    created_at  TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS hads_responses (
+    id          SERIAL PRIMARY KEY,
+    patient_id  TEXT,
+    anxiety     INTEGER,                   -- HADS-A 0-21
+    depression  INTEGER,                   -- HADS-D 0-21
+    answers     JSONB,
+    created_at  TIMESTAMPTZ DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS vision_views (
+    id           SERIAL PRIMARY KEY,
+    patient_id   TEXT,
+    mood_before  INTEGER,                  -- 1-5
+    mood_after   INTEGER,                  -- 1-5
+    started_at   TIMESTAMPTZ DEFAULT now(),
+    ended_at     TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS patient_settings (
+    patient_id            TEXT PRIMARY KEY,
+    voice_emotion_consent BOOLEAN DEFAULT FALSE,
+    consent_at            TIMESTAMPTZ
+);
 """
 
 
