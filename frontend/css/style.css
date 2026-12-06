@@ -4549,3 +4549,9 @@ body {
 @media (max-width: 480px) {
   #ttasSendResult { top: 52px; font-size: 0.8rem; padding: 10px 12px; }
 }
+
+/* 系統名稱較長：頂欄標題不換行，窄螢幕縮小字級 */
+.topbar-center .sys-title { white-space: nowrap; }
+@media (max-width: 600px) {
+  .topbar-center .sys-title { font-size: 0.85rem !important; letter-spacing: 0; }
+}

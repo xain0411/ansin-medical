@@ -4938,11 +4938,11 @@ function openShareModal(task) {
   if (previewEl) {
     previewEl.textContent = task
       ? `📍 ${task.location}：${task.description}`
-      : '加入安心醫伴，用影片幫助病患看見世界！';
+      : '加入以病患為中心的智慧住院助理系統，用影片幫助病患看見世界！';
   }
   const defaultMsg = task
-    ? `嗨！我正在使用「智慧醫療陪伴系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n任務地點：${task.location}\n任務說明：${task.description}\n\n如果你在附近，能不能幫我錄一段影片？完成後可以獲得 ${task.points} 點獎勵喔！\n\n加入我們：http://ansin.local`
-    : `嗨！我正在使用「智慧醫療陪伴系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n每一段影片都能帶給住院病患歡樂，快來一起參與吧！\n\n加入我們：http://ansin.local`;
+    ? `嗨！我正在使用「以病患為中心的智慧住院助理系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n任務地點：${task.location}\n任務說明：${task.description}\n\n如果你在附近，能不能幫我錄一段影片？完成後可以獲得 ${task.points} 點獎勵喔！\n\n加入我們：http://ansin.local`
+    : `嗨！我正在使用「以病患為中心的智慧住院助理系統」，幫助病房中的病患透過影片看見外面的世界 🌍\n\n每一段影片都能帶給住院病患歡樂，快來一起參與吧！\n\n加入我們：http://ansin.local`;
   if (msgEl) msgEl.value = defaultMsg;
   document.getElementById('shareModal').style.display = 'flex';
 }
@@ -4953,7 +4953,7 @@ function closeShareModal() {
 }
 
 function _getShareMsg() {
-  return document.getElementById('shareMessage')?.value || '智慧醫療陪伴系統';
+  return document.getElementById('shareMessage')?.value || '以病患為中心的智慧住院助理系統';
 }
 
 function shareViaLine() {
@@ -4991,7 +4991,7 @@ async function nativeShare() {
   const msg = _getShareMsg();
   if (navigator.share) {
     try {
-      await navigator.share({ title: '智慧醫療陪伴系統', text: msg });
+      await navigator.share({ title: '以病患為中心的智慧住院助理系統', text: msg });
     } catch (e) {
       if (e.name !== 'AbortError') showToast('⚠️ 分享取消');
     }
@@ -5883,7 +5883,7 @@ function escHtml(str) {
   return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 }
 
-console.log("✅ 安心醫伴 app.js 載入完成");
+console.log("✅ app.js 載入完成");
 
 // ════════════════════════════════════════════════
 // 🔗 深連結偵測（親友點連結直接進入上傳畫面）

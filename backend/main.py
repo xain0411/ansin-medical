@@ -18,7 +18,7 @@ from backend.ws_manager import ws_mgr
 from backend.ml import clip, clap
 from backend.routers import auth, messages, crowd, camera, video
 
-app = FastAPI(title="智慧醫療陪伴系統 API", version="0.2.0")
+app = FastAPI(title="以病患為中心的智慧住院助理系統 API", version="0.2.0")
 
 app.add_middleware(
     CORSMiddleware,

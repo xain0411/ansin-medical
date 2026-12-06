@@ -1,5 +1,5 @@
-# 安心醫伴新視界
-### AnSin Medical Companion System
+# 以病患為中心的智慧住院助理系統
+### Patient-Centered Smart Inpatient Assistant System
 
 > 以生物心理社會模型為設計基礎，整合 AI 輔助醫病溝通、群眾協作視覺療癒處方與邊緣運算生理情緒監測，為住院病患提供全方位的心理照護支持。
 

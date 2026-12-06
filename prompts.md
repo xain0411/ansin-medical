@@ -1,4 +1,4 @@
-# 安心醫伴新視界 — AI Prompt 總覽
+# 以病患為中心的智慧住院助理系統 — AI Prompt 總覽
 
 所有 Claude API 呼叫均使用模型 **`claude-haiku-4-5-20251001`**
 

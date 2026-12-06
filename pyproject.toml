@@ -1,7 +1,7 @@
 [project]
 name = "ansin-medical"
 version = "0.1.0"
-description = "安心醫伴新視界 - 後端 API"
+description = "以病患為中心的智慧住院助理系統 - 後端 API"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.111.0",
