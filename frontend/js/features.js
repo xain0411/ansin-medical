@@ -273,13 +273,13 @@ function _visionLeave() {
   });
 }
 
-// 病患端「心情紀錄」：HADS 問卷 / 心情曲線 / 語音情緒同意
+// 病患端「心情紀錄」：GAD-7 問卷 / 心情曲線 / 語音情緒同意
 async function openMoodCenter(tab = 'chart') {
   const m = _modal('moodCenter', '💜 心情紀錄', '追蹤住院期間的心理感受變化',
     'linear-gradient(135deg,#8e7cc3,#6a5aa8)', `
       <div class="fx-tabs">
         <button data-tab="chart">我的心情曲線</button>
-        <button data-tab="hads">填寫心情問卷</button>
+        <button data-tab="gad7">填寫心情問卷</button>
         <button data-tab="consent">語音情緒設定</button>
       </div>
       <div id="moodTabBody"></div>`, 560);
@@ -297,25 +297,25 @@ async function _moodTab(tab) {
     const d = await _get(`/api/mood/${pid}/timeline`);
     _drawMoodChart('patientMoodCanvas', d, '_patientMoodChart');
     document.getElementById('patientMoodStats').innerHTML = _moodStatsHtml(d, true);
-  } else if (tab === 'hads') {
-    const q = await _get('/api/hads/questions');
-    body.innerHTML = `<div class="fx-hint" style="margin-bottom:8px">HADS 醫院焦慮憂鬱量表・${_esc(q.note)}</div>
+  } else if (tab === 'gad7') {
+    const q = await _get('/api/gad7/questions');
+    body.innerHTML = `<div class="fx-hint" style="margin-bottom:8px">GAD-7 焦慮量表・${_esc(q.note)}</div>
       <div class="fx-scroll" style="max-height:52vh">${q.items.map((it) => `
         <div class="fx-q"><div class="fx-q-text">${it.index + 1}. ${_esc(it.text)}</div>
           <div class="fx-q-opts">${it.options.map((o, i) => `
-            <label><input type="radio" name="hads${it.index}" value="${i}"> ${_esc(o)}</label>`).join('')}</div>
+            <label><input type="radio" name="gad7${it.index}" value="${i}"> ${_esc(o)}</label>`).join('')}</div>
         </div>`).join('')}</div>
-      <button class="fx-primary" id="hadsSubmit">送出問卷</button>`;
-    document.getElementById('hadsSubmit').onclick = async () => {
+      <button class="fx-primary" id="gad7Submit">送出問卷</button>`;
+    document.getElementById('gad7Submit').onclick = async () => {
       const answers = q.items.map((it) => {
-        const c = document.querySelector(`input[name="hads${it.index}"]:checked`);
+        const c = document.querySelector(`input[name="gad7${it.index}"]:checked`);
         return c ? +c.value : null;
       });
       const missing = answers.findIndex((a) => a === null);
       if (missing >= 0) { showToast(`⚠️ 第 ${missing + 1} 題還沒作答`); return; }
       try {
-        const r = await _post('/api/hads', { patient_id: pid, answers });
-        showToast(`✅ 已送出：焦慮 ${r.anxiety} 分（${r.anxiety_band}）、憂鬱 ${r.depression} 分（${r.depression_band}）`, 4000);
+        const r = await _post('/api/gad7', { patient_id: pid, answers });
+        showToast(`✅ 已送出：焦慮程度 ${r.score}/21（${r.band}）`, 4000);
         _moodTab('chart');
       } catch (e) { showToast('⚠️ 送出失敗：' + e.message); }
     };
@@ -340,9 +340,10 @@ async function _moodTab(tab) {
 
 function _moodStatsHtml(d, forPatient) {
   const parts = [];
-  if (d.hads_latest) {
-    const h = d.hads_latest;
-    parts.push(`<div class="fx-stat"><b>最近一次 HADS</b>焦慮 ${h.anxiety}/21（${h.anxiety_band}）・憂鬱 ${h.depression}/21（${h.depression_band}）</div>`);
+  if (d.gad7_latest) {
+    const g = d.gad7_latest;
+    const flag = !forPatient && g.needs_followup ? '・<span style="color:#c62828;font-weight:800">≥10 分，建議進一步評估</span>' : '';
+    parts.push(`<div class="fx-stat"><b>最近一次 GAD-7</b>${g.score}/21（${g.band}）${flag}</div>`);
   }
   const e = d.vision_effect;
   if (e) {
@@ -351,7 +352,7 @@ function _moodStatsHtml(d, forPatient) {
       ${e.sessions} 次平均 ${e.avg_before} → ${e.avg_after}（${sign}${e.avg_change}），${e.improved} 次變好</div>`);
   }
   if (!forPatient) parts.push(`<div class="fx-stat"><b>語音情緒分析</b>${d.voice_consent ? '病患已同意' : '病患未同意'}</div>`);
-  return parts.join('') || '<div class="fx-hint">尚無紀錄。病患可在首頁「心情紀錄」填寫問卷。</div>';
+  return parts.join('') || '<div class="fx-hint">尚無紀錄。病患可在首頁「心情紀錄」填寫 GAD-7 問卷。</div>';
 }
 
 function _drawMoodChart(canvasId, d, holder) {
@@ -361,7 +362,7 @@ function _drawMoodChart(canvasId, d, holder) {
   const t = (x) => new Date(x).getTime();
   const pts = (arr, y) => arr.map((r) => ({ x: t(r.at), y: y(r) }));
   const views = d.vision_views.filter((v) => v.after);
-  const xs = [...d.hads, ...d.moods, ...views].map((r) => t(r.at));
+  const xs = [...d.gad7, ...d.moods, ...views].map((r) => t(r.at));
   const sameDay = xs.length && (Math.max(...xs) - Math.min(...xs)) < 36 * 3600 * 1000;
   const fmtX = (v) => sameDay
     ? new Date(v).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -369,10 +370,8 @@ function _drawMoodChart(canvasId, d, holder) {
   window[holder] = new Chart(canvas, {
     data: {
       datasets: [
-        { type: 'line', label: 'HADS 焦慮（0-21）', yAxisID: 'h', data: pts(d.hads, (r) => r.anxiety),
+        { type: 'line', label: 'GAD-7 焦慮（0-21）', yAxisID: 'h', data: pts(d.gad7, (r) => r.score),
           borderColor: '#e53935', backgroundColor: '#e53935', tension: 0.3 },
-        { type: 'line', label: 'HADS 憂鬱（0-21）', yAxisID: 'h', data: pts(d.hads, (r) => r.depression),
-          borderColor: '#5b8dd9', backgroundColor: '#5b8dd9', tension: 0.3 },
         { type: 'scatter', label: '留言/語音心情（0-100）', yAxisID: 'm',
           data: pts(d.moods, (r) => r.score), backgroundColor: '#38b27a',
           pointStyle: d.moods.map((r) => (r.source === 'voice' ? 'triangle' : 'circle')), pointRadius: 5 },
@@ -388,7 +387,7 @@ function _drawMoodChart(canvasId, d, holder) {
       scales: {
         x: { type: 'linear', ticks: { maxTicksLimit: 6, font: { size: 9 },
              callback: fmtX } },
-        h: { position: 'left', min: 0, max: 21, title: { display: true, text: 'HADS' } },
+        h: { position: 'left', min: 0, max: 21, title: { display: true, text: 'GAD-7' } },
         m: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false },
              title: { display: true, text: '心情' } },
       },

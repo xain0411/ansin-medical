@@ -103,16 +103,15 @@ def moods(patient_id: str, since: datetime | None = None) -> list[dict]:
     return _rows("SELECT * FROM mood_logs WHERE patient_id=%s ORDER BY created_at", (patient_id,))
 
 
-def add_hads(patient_id: str, anxiety: int, depression: int, answers: list) -> dict:
+def add_gad7(patient_id: str, score: int, answers: list) -> dict:
     return _one(
-        """INSERT INTO hads_responses (patient_id, anxiety, depression, answers)
-           VALUES (%s,%s,%s,%s) RETURNING *""",
-        (patient_id, anxiety, depression, Json(answers)),
+        "INSERT INTO gad7_responses (patient_id, score, answers) VALUES (%s,%s,%s) RETURNING *",
+        (patient_id, score, Json(answers)),
     )
 
 
-def hads_list(patient_id: str) -> list[dict]:
-    return _rows("SELECT * FROM hads_responses WHERE patient_id=%s ORDER BY created_at", (patient_id,))
+def gad7_list(patient_id: str) -> list[dict]:
+    return _rows("SELECT * FROM gad7_responses WHERE patient_id=%s ORDER BY created_at", (patient_id,))
 
 
 def start_view(patient_id: str, mood_before: int | None) -> dict:

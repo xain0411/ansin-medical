@@ -173,11 +173,10 @@ CREATE TABLE IF NOT EXISTS mood_logs (
     created_at  TIMESTAMPTZ DEFAULT now()
 );
 
-CREATE TABLE IF NOT EXISTS hads_responses (
+CREATE TABLE IF NOT EXISTS gad7_responses (
     id          SERIAL PRIMARY KEY,
     patient_id  TEXT,
-    anxiety     INTEGER,                   -- HADS-A 0-21
-    depression  INTEGER,                   -- HADS-D 0-21
+    score       INTEGER,                   -- GAD-7 總分 0-21
     answers     JSONB,
     created_at  TIMESTAMPTZ DEFAULT now()
 );

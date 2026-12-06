@@ -66,16 +66,16 @@ def _collect(patient: dict, start: datetime, end: datetime) -> str:
                      f"[心情:{m.get('emotion', '')}] {m.get('text', '')}（{status}）")
     since = start.astimezone()  # DB 欄位為 TIMESTAMPTZ，用帶時區的時間比較
     moods = store.moods(patient["user_id"], since=since)
-    hads = [h for h in store.hads_list(patient["user_id"]) if h["created_at"] >= since]
-    if not lines and not moods and not hads:
+    gad7 = [g for g in store.gad7_list(patient["user_id"]) if g["created_at"] >= since]
+    if not lines and not moods and not gad7:
         return ""
     out = ["【病患留言】", *(lines or ["（無）"])]
     if moods:
         out.append("【情緒紀錄（0-100，越高越好）】")
         out += [f"- {x['created_at'].astimezone():%m/%d %H:%M} {x['score']} {x['label']}" for x in moods]
-    if hads:
-        out.append("【HADS 問卷】")
-        out += [f"- {h['created_at'].astimezone():%m/%d %H:%M} 焦慮 {h['anxiety']}/21、憂鬱 {h['depression']}/21" for h in hads]
+    if gad7:
+        out.append("【GAD-7 焦慮量表（0-21，10 分以上建議進一步評估）】")
+        out += [f"- {g['created_at'].astimezone():%m/%d %H:%M} {g['score']}/21" for g in gad7]
     return "\n".join(out)
 
 
