@@ -3,16 +3,14 @@ backend/routers/messages.py
 病患訊息、triage、護士/醫生 reply、WebSocket
 """
 import asyncio
-import json as _json
 import os
-import re
 
-import anthropic as _anthropic
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from datetime import datetime as _dt
 from typing import Optional
 
 from backend import database as db
+from backend import llm
 from backend import state
 from backend.ws_manager import ws_mgr
 from backend.models import (
@@ -308,30 +306,17 @@ async def _background_route(msg: dict):
 
 @router.post("/api/triage")
 async def triage_message(req: TriageRequest):
-    api_key = os.getenv("ANTHROPIC_API_KEY", "")
     fallback_result = {
         "ttas_level": 2, "level": 2, "category": "危急",
         "summary": req.text[:30], "nrs_estimated": 0, "bsrs_estimated": 0,
         "pcs_level": 2, "route": "attending", "urgency_flags": [],
         "reasoning": "保守升級", "follow_up": "", "self_harm_detected": False,
     }
-    if not api_key:
-        return {"success": False, "error": "API Key 未設定", "fallback": True,
-                "result": fallback_result}
     try:
-        client = _anthropic.Anthropic(api_key=api_key)
-        response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=300,
-            system=TTAS_SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": f"病患訊息：「{req.text}」"}]
-        )
-        raw = response.content[0].text.strip()
-        if raw.startswith("```"):
-            raw = re.sub(r"```json?\n?", "", raw).replace("```", "").strip()
-        result = _json.loads(raw)
+        result = await asyncio.to_thread(
+            llm.call_json_object, TTAS_SYSTEM_PROMPT, f"病患訊息：「{req.text}」")
         return {"success": True, "result": result}
-    except Exception as e:
+    except llm.LLMUnavailable as e:
         return {"success": False, "error": str(e), "fallback": True, "result": fallback_result}
 
 
@@ -403,7 +388,6 @@ async def nurse_ai_suggest(body: dict):
     if not msg_text:
         return {"success": False, "suggestion": "", "error": "訊息內容為空"}
     try:
-        client = _anthropic.Anthropic()
         history_ctx = ""
         if history:
             lines = []
@@ -419,16 +403,14 @@ async def nurse_ai_suggest(body: dict):
             f"草稿撰寫準則：語氣溫暖親切簡短（60字以內），只回應護理師職責範圍。"
             f"只輸出回覆內容本身，不要加任何前綴。"
         )
-        resp = client.messages.create(
-            model="claude-haiku-4-5-20251001",
-            max_tokens=200,
-            system=system_prompt,
-            messages=[{"role": "user", "content":
-                f"病患訊息（TTAS Level {ttas_level}｜{ttas_category}"
-                f"{'｜' + ttas_summary if ttas_summary else ''}）：\n「{msg_text}」{history_ctx}\n\n請生成護理師回覆草稿："}]
+        suggestion = await asyncio.to_thread(
+            llm.call_text,
+            f"病患訊息（TTAS Level {ttas_level}｜{ttas_category}"
+            f"{'｜' + ttas_summary if ttas_summary else ''}）：\n「{msg_text}」{history_ctx}\n\n請生成護理師回覆草稿：",
+            system_prompt,
         )
-        return {"success": True, "suggestion": resp.content[0].text.strip()}
-    except Exception as e:
+        return {"success": True, "suggestion": suggestion}
+    except llm.LLMUnavailable as e:
         return {"success": False, "suggestion": "", "error": str(e)}
 
 
@@ -578,13 +560,9 @@ async def doctor_ai_preview(req: AIReplyRequest):
         f"只輸出回覆正文，不要加任何前綴或說明。"
     )
     try:
-        client = _anthropic.Anthropic()
-        message = client.messages.create(
-            model="claude-haiku-4-5-20251001", max_tokens=256,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        return {"success": True, "ai_reply": message.content[0].text.strip()}
-    except Exception as e:
+        reply = await asyncio.to_thread(llm.call_text, prompt)
+        return {"success": True, "ai_reply": reply}
+    except llm.LLMUnavailable as e:
         emotion_map = {"難過": "我了解您現在心情不好", "焦慮": "請不要太擔心",
                        "開心": "很高興聽到您的好消息", "有問題": "感謝您提出這個問題"}
         opener = emotion_map.get(req.patient_emotion, "您好")
@@ -807,7 +785,6 @@ def ack_emotion_alert(alert_id: str):
 @router.post("/api/llm/empathy-rewrite")
 def llm_empathy_rewrite(req: EmpathyRewriteRequest):
     try:
-        client = _anthropic.Anthropic()
         emotion_hint = f"（病患目前情緒：{req.patient_emotion}）" if req.patient_emotion else ""
         history_ctx = ""
         if req.history:
@@ -823,12 +800,8 @@ def llm_empathy_rewrite(req: EmpathyRewriteRequest):
             f"保留所有醫療/護理資訊，使用更平易近人的語言，適當加入關懷語氣。語言請用繁體中文。"
             f"{emotion_hint}{history_ctx}\n\n原文：{req.raw_text}\n\n請直接輸出改寫後的內容，不要加任何前綴說明。"
         )
-        message = client.messages.create(
-            model="claude-haiku-4-5-20251001", max_tokens=512,
-            messages=[{"role": "user", "content": prompt}]
-        )
-        return {"success": True, "rewritten": message.content[0].text.strip()}
-    except Exception:
+        return {"success": True, "rewritten": llm.call_text(prompt)}
+    except llm.LLMUnavailable:
         return {"success": True,
                 "rewritten": f"您好！感謝您的告知。{req.raw_text} 請放心，我們會一直陪伴您。💙",
                 "fallback": True}

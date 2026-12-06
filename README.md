@@ -28,7 +28,7 @@
 
 | 功能模組 | 說明 |
 |---------|------|
-| **醫聲相伴** | Claude AI 輔助醫病雙向溝通，支援 TTAS 急迫度智能分診、同理心語句溫暖轉譯與語音播報 |
+| **醫聲相伴** | AI（OpenAI GPT）輔助醫病雙向溝通，支援 TTAS 急迫度智能分診、同理心語句溫暖轉譯與語音播報 |
 | **任意視界** | 群眾協作視覺療癒影片，以 CLIP（影像）＋ CLAP（音訊）跨模態模型驗證影片符合度，結合積分制社群回饋 |
 | **生理監測** | Nuvoton M55M1 邊緣運算執行微表情辨識，結合 EDA 膚電感測即時量化病患情緒狀態 |
 | **AI 客服追問** | AI 以多輪對話主動追問病患需求，每輪重新判讀急迫度；L1–L3 立即通知照護團隊，L4–L5 整理後再轉交 |
@@ -55,7 +55,7 @@
 
 - TTAS 分診佇列（L1–L5，依急迫度自動排序）
 - 查看病患情緒、NRS 疼痛評分、BSRS 心理評分、PCS 照護複雜度
-- Claude AI 建議：同理心回覆改寫、ETA 預估通知
+- AI 建議：同理心回覆改寫、ETA 預估通知
 - 「查房摘要」：每天 07:00 自動送達，或按「立即產生」
 - 病患頁「長期心理追蹤」：GAD-7、留言／語音情緒、任意視界前後心情
 - WebSocket 即時接收新訊息推播
@@ -104,7 +104,7 @@
 
 ```
 病患送出訊息
-  → Claude AI (TTAS L1–L5 分類)
+  → OpenAI GPT (TTAS L1–L5 分類)
   → L1/L2 → 主治醫師佇列
   → L3    → 住院醫師佇列
   → L4/L5 → 護理師佇列
@@ -121,7 +121,7 @@
 | **後端框架** | FastAPI 0.135.1 + Uvicorn 0.41.0 (ASGI) |
 | **語言** | Python 3.11+ |
 | **資料庫** | PostgreSQL 16（Docker）+ psycopg2 連線池 |
-| **AI 對話** | Anthropic Claude API 0.84.0（Haiku 模型）|
+| **AI 對話** | OpenAI API（預設 gpt-5-mini，可用 `OPENAI_MODEL` 更換）|
 | **影像語意** | sentence-transformers 5.2.3（CLIP-ViT-B-32）|
 | **音訊語意** | transformers（CLAP laion/clap-htsat-unfused）|
 | **影片處理** | OpenCV 4.13.0 + PyAV 16.1.0 + Pillow 12.1.1 |
@@ -164,9 +164,9 @@ ansin-medical/
 ├── data/
 │   └── state.json         # 序列化示範狀態
 ├── RAG資料庫/
-│   ├── 主治醫師/           # Claude AI 主治醫師參考指引
-│   ├── 住院醫師/           # Claude AI 住院醫師參考指引
-│   └── 護理師/             # Claude AI 護理師參考指引
+│   ├── 主治醫師/           # AI 主治醫師參考指引
+│   ├── 住院醫師/           # AI 住院醫師參考指引
+│   └── 護理師/             # AI 護理師參考指引
 ├── docker-compose.yml     # PostgreSQL 16 服務設定
 ├── pyproject.toml         # uv 套件設定
 ├── uv.lock                # 依賴鎖定檔
@@ -182,7 +182,7 @@ ansin-medical/
 | **Python 3.11+** | 後端執行環境 |
 | **[uv](https://github.com/astral-sh/uv)** | 套件管理工具 |
 | **Docker** | 執行 PostgreSQL 資料庫容器（Windows 用 Docker Desktop，Linux 用 Docker Engine） |
-| **Anthropic API Key** | Claude AI 功能（TTAS 分診、同理心改寫） |
+| **OpenAI API Key** | AI 功能（TTAS 分診、AI 追問、查房摘要、同理心改寫等） |
 
 > CLIP / CLAP 模型首次啟動時會自動從 Hugging Face 下載，需約 **2–3 GB** 磁碟空間，下載完成後快取於本機。
 
@@ -195,7 +195,7 @@ ansin-medical/
 只需要安裝 **Docker Desktop**（Linux 用 Docker Engine），不用裝 Python 或 uv。
 
 ```bash
-# （選用）在專案根目錄建立 .env，填入 ANTHROPIC_API_KEY / WINDY_API_KEY；沒有也能啟動
+# （選用）在專案根目錄建立 .env，填入 OPENAI_API_KEY / WINDY_API_KEY；沒有也能啟動
 # 啟動資料庫 + 後端（首次會 build 映像檔，約數分鐘）
 docker compose up -d --build
 ```
@@ -225,8 +225,8 @@ docker compose down -v           # 關閉並刪除資料庫與模型快取（重
 ```env
 DATABASE_URL=postgresql://ansin:ansin_dev@localhost:5432/ansin
 WINDY_API_KEY=（已填入）
-ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxx   # 需要 Claude AI 功能時填入
-LLM_MODEL=claude-opus-5-5             # 選用：AI 追問／摘要使用的模型
+OPENAI_API_KEY=sk-xxxxxxxxxx          # 需要 AI 功能時填入
+OPENAI_MODEL=gpt-5-mini               # 選用：使用的 OpenAI 模型
 SUMMARY_HOUR=7                         # 選用：每天產生查房摘要的時間（小時）
 ```
 
@@ -297,7 +297,7 @@ docker compose down
 |------|------|------|
 | `port 5432 already in use` | 本機 PostgreSQL 或其他容器佔用 | 停止本機 PostgreSQL（`sudo systemctl stop postgresql`），或將 `docker-compose.yml` port 改為 `5434:5432` 並更新 `.env` |
 | `uv: command not found`（Linux）| 安裝後未重新載入環境 | `source $HOME/.local/bin/env` |
-| AI 功能無法使用 | 未設定 `ANTHROPIC_API_KEY` | 在 `.env` 加入金鑰後重啟伺服器 |
+| AI 功能無法使用 | 未設定 `OPENAI_API_KEY` 或額度不足 | 在 `.env` 加入金鑰後重啟伺服器 |
 | 影片驗證第一次很慢 | CLIP / CLAP 模型下載中 | 等待完成（約 2–3 GB），之後快取於本機 |
 | `docker compose` 找不到 | 舊版 Docker | 改用 `docker-compose up -d db` |
 
@@ -332,7 +332,7 @@ http://localhost:8050/redoc     # ReDoc
 |------|------|------|
 | 認證 | `POST /api/login` | 使用者登入 |
 | 訊息 | `POST /api/messages` | 病患送出訊息（含情緒＋分診） |
-| 訊息 | `POST /api/triage` | Claude AI TTAS 分類 |
+| 訊息 | `POST /api/triage` | AI TTAS 分類 |
 | 訊息 | `POST /api/doctor/reply` | 醫生回覆（觸發 WebSocket 推播） |
 | 訊息 | `POST /api/nurse/ai-suggest` | AI 護理建議語句 |
 | AI 客服 | `POST /api/intake/message` | 多輪追問一輪（每輪重新判讀急迫度） |
@@ -348,7 +348,7 @@ http://localhost:8050/redoc     # ReDoc
 | 群眾 | `GET /api/leaderboard/{period}` | 排行榜（weekly / monthly） |
 | 攝影機 | `GET /api/twipcam/presets` | 即時台灣攝影機 |
 | 攝影機 | `GET /api/therapeutic-channels` | 療癒影片頻道清單 |
-| 影片 | `POST /api/video/ai-describe` | Claude＋Wikipedia RAG 場景描述 |
+| 影片 | `POST /api/video/ai-describe` | AI＋Wikipedia RAG 場景描述 |
 | WebSocket | `WS /ws/{user_id}` | 即時雙向通訊 |
 
 ---
@@ -389,7 +389,7 @@ http://localhost:8050/redoc     # ReDoc
 |------|------|------|
 | FastAPI | 0.135.1 | RESTful API 框架 |
 | Uvicorn | 0.41.0 | ASGI 伺服器 |
-| Anthropic SDK | 0.84.0 | Claude AI（TTAS 分診、同理心改寫）|
+| OpenAI SDK | 3.65.0 | AI 文字功能（TTAS 分診、AI 追問、查房摘要、同理心改寫）|
 | sentence-transformers | 5.2.3 | CLIP 語意影像模型 |
 | transformers | latest | CLAP 音訊語意模型 |
 | OpenCV | 4.13.0 | 影片影格提取、模糊度檢測 |

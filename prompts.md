@@ -1,6 +1,6 @@
 # 以病患為中心的智慧住院助理系統 — AI Prompt 總覽
 
-第 1–5 節（原有功能）使用模型 **`claude-haiku-4-5-20251001`**；第 6–7 節（demo 新功能）使用 `LLM_MODEL` 環境變數指定的模型（預設 **`claude-opus-5-5`**），並以 JSON Schema 結構化輸出。
+所有 AI 呼叫都經過 [`backend/llm.py`](backend/llm.py)，使用 OpenAI 的 `OPENAI_MODEL` 環境變數指定的模型（預設 **`gpt-5-mini`**）。第 1 節以 JSON 物件輸出，第 6–7 節以 JSON Schema 結構化輸出。
 
 ---
 
@@ -82,7 +82,6 @@ NRS + BSRS 路由規則：
 病患訊息：「{req.text}」
 ```
 
-**Max tokens：** 300
 
 ---
 
@@ -119,7 +118,6 @@ NRS + BSRS 路由規則：
 請生成護理師回覆草稿：
 ```
 
-**Max tokens：** 200
 
 ---
 
@@ -150,7 +148,6 @@ NRS + BSRS 路由規則：
 只輸出回覆正文，不要加任何前綴或說明。
 ```
 
-**Max tokens：** 256
 
 ---
 
@@ -197,7 +194,6 @@ NRS + BSRS 路由規則：
 只輸出介紹正文，不要加前綴說明。
 ```
 
-**Max tokens：** 256
 
 ---
 
@@ -221,7 +217,6 @@ NRS + BSRS 路由規則：
 請直接輸出改寫後的內容，不要加任何前綴說明。
 ```
 
-**Max tokens：** 512
 
 ---
 

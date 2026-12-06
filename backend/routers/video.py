@@ -6,6 +6,7 @@ import httpx
 from fastapi import APIRouter, HTTPException
 
 from backend import database as db
+from backend import llm
 from backend.ml import clip, clap
 from backend.models import VideoDescribeRequest
 
@@ -74,11 +75,8 @@ async def _fetch_wikipedia_summary(location_name: str) -> str:
 
 @router.post("/api/video/ai-describe")
 async def video_ai_describe(req: VideoDescribeRequest):
-    """用 Claude Haiku + Wikipedia RAG 介紹景點或分析影像畫面"""
+    """用 GPT + Wikipedia RAG 介紹景點或分析影像畫面"""
     try:
-        import anthropic as _anthropic
-        client = _anthropic.Anthropic()
-
         wiki_summary = await _fetch_wikipedia_summary(req.location_name) if req.location_name else ""
         wiki_block = f"\n\n【維基百科資料】\n{wiki_summary}" if wiki_summary else ""
 
@@ -96,16 +94,8 @@ async def video_ai_describe(req: VideoDescribeRequest):
             img_data = req.image_base64
             if "," in img_data:
                 img_data = img_data.split(",", 1)[1]
-            message = client.messages.create(
-                model="claude-haiku-4-5-20251001",
-                max_tokens=256,
-                messages=[{"role": "user", "content": [
-                    {"type": "image", "source": {
-                        "type": "base64", "media_type": "image/jpeg", "data": img_data
-                    }},
-                    {"type": "text", "text": prompt}
-                ]}]
-            )
+            description = await asyncio.to_thread(
+                llm.call_text, [llm.image_part(img_data), llm.text_part(prompt)])
         else:
             prompt = f"""你是一位溫暖的旅遊導覽員，正在為一位住院的病患介紹一個景點。
 景點名稱：{req.location_name or "美麗的地方"}
@@ -118,19 +108,15 @@ async def video_ai_describe(req: VideoDescribeRequest):
 3. 結尾加一句鼓勵病患的話
 
 只輸出介紹正文，不要加前綴說明。"""
-            message = client.messages.create(
-                model="claude-haiku-4-5-20251001",
-                max_tokens=256,
-                messages=[{"role": "user", "content": prompt}]
-            )
+            description = await asyncio.to_thread(llm.call_text, prompt)
 
         return {
             "success": True,
-            "description": message.content[0].text.strip(),
+            "description": description,
             "wiki_found": bool(wiki_summary),
         }
-    except Exception as e:
-        print(f"[AI-DESCRIBE ERROR] {type(e).__name__}: {e}")
+    except llm.LLMUnavailable as e:
+        print(f"[AI-DESCRIBE ERROR] {e}")
         loc = req.location_name or "這個地方"
         return {
             "success": True,
