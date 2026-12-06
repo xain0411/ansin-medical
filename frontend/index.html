@@ -8,6 +8,7 @@
   <title>以病患為中心的智慧住院助理系統</title>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css?v=24">
+  <link rel="stylesheet" href="/static/css/features.css?v=1" />
 </head>
 
 <body>
@@ -280,6 +281,12 @@
           <div class="func-card-icon">📤</div>
           <div class="func-card-name">指定親友拍攝</div>
           <div class="func-card-desc">將拍攝任務分享給家人或朋友，讓他們幫你記錄美好時刻。</div>
+        </button>
+        <button class="func-card" id="btnMoodCenter" style="background:linear-gradient(135deg,#8e7cc3,#6a5aa8)"
+          onclick="openMoodCenter()">
+          <div class="func-card-icon">💜</div>
+          <div class="func-card-name">心情紀錄</div>
+          <div class="func-card-desc">填寫心情問卷、查看住院期間的心情變化。</div>
         </button>
       </div>
 
@@ -661,6 +668,12 @@
             <div class="dsp-val unread-val" id="statUnread">--</div>
             <div class="dsp-label">未讀留言</div>
           </div>
+          <button class="doctor-stat-pill fx-summary-pill" onclick="openSummaryPanel()">
+            <div class="dsp-icon">📋</div>
+            <div class="dsp-val" style="font-size:1rem">查房摘要
+              <span id="summaryBadge" class="fx-badge" style="display:none">0</span></div>
+            <div class="dsp-label">AI 整理 24 小時需求</div>
+          </button>
 
         </div>
       </div>
@@ -783,6 +796,13 @@
           </div>
           <div class="rp-chart-hint" id="emotionChartHint"
             style="font-size:0.72rem;color:#888;margin-top:4px;text-align:center"></div>
+        </div>
+
+        <!-- 長期心理追蹤（HADS、留言/語音情緒、任意視界前後） -->
+        <div class="rp-chart-section" id="moodTrackCard">
+          <div class="rp-section-title"><span>🧠 長期心理追蹤</span></div>
+          <canvas id="moodTrackCanvas" height="170"></canvas>
+          <div id="moodTrackStats"></div>
         </div>
 
 
@@ -1880,7 +1900,8 @@
   </div>
 
   <script src="/static/js/api.js"></script>
-  <script src="/static/js/app.js?v=17"></script>
+  <script src="/static/js/app.js?v=19"></script>
+  <script src="/static/js/features.js?v=3"></script>
 
   <!-- Google Maps JavaScript API -->
   <script

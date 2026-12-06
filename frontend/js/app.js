@@ -32,6 +32,16 @@ function _handleWSEvent(msg) {
       // 有新病患訊息 → 醫護端刷新
       if (role === 'nurse') loadNurseMessages();
       if (role === 'doctor') loadDoctorList();
+      if (msg.urgent && (role === 'nurse' || role === 'doctor')) {
+        showToast(`🚨 ${msg.bed} 床緊急需求：${msg.summary || ''}`, 6000);
+      }
+      break;
+    case 'daily_summary':
+      // 新功能 2：查房前摘要送達
+      if (role === 'doctor') {
+        refreshSummaryBadge();
+        showToast(`📋 新的查房摘要：${msg.patient_name}｜${msg.headline}`, 5000);
+      }
       break;
     case 'new_reply':
       // 有醫護回覆 → 病患端刷新通知
@@ -148,6 +158,7 @@ function setDemoL5() {
 // ── 全域狀態 ──────────────────────────────────────
 const state = {
   currentUser: null,
+  lastInputViaVoice: false,
   selectedEmotion: null,
   currentBed: null,       // 醫生端正在查看的病房
   currentMsgId: null,     // 醫生端正在回覆的訊息 ID
@@ -270,6 +281,7 @@ async function autoLogin(userId, password, bed = "") {
         welcomeEl.textContent = `歡迎，${u.dept || ''}${masked} 醫師　|　今日待辦請求如下`;
       }
       await loadDoctorList();
+      refreshSummaryBadge();
       goTo("screen-doctor");
 
     } else if (u.role === "nurse") {
@@ -1964,6 +1976,19 @@ document.getElementById("btnSendMsg")?.addEventListener("click", async () => {
   // doctor_id 不再由病患選擇，後端依 care_team 路由
   const doctorId = null;
 
+  // 新功能 1：有文字內容時，先由 AI 客服多輪追問，整理後再送給醫護人員
+  if (text && !_demoTriageResult) {
+    const viaVoice = !!state.lastInputViaVoice;
+    state.lastInputViaVoice = false;
+    document.getElementById("patientMsg").value = "";
+    state.selectedEmotion = null;
+    document.querySelectorAll(".emotion-btn").forEach(b => b.classList.remove("selected"));
+    const bar = document.getElementById("emotionSelectedBar");
+    if (bar) bar.style.display = 'none';
+    openIntakeChat(text, emotion, viaVoice);
+    return;
+  }
+
   // 若有文字，先做 TTAS 分類
   let ttasResult = { level: 3, category: "常規護理", summary: text.slice(0, 30), follow_up: "" };
   let ttasFallback = false;
@@ -2102,6 +2127,7 @@ document.getElementById("btnVoiceInput")?.addEventListener("click", () => {
     const transcript = e.results[0][0].transcript;
     const input = document.getElementById("patientMsg");
     if (input) input.value = (input.value ? input.value + ' ' : '') + transcript;
+    state.lastInputViaVoice = true;
   };
 
   recognition.onerror = () => { showToast("⚠️ 語音辨識失敗，請再試一次"); };
@@ -2483,7 +2509,8 @@ async function openDoctorReply(bed, patientRow) {
   }
   goTo("screen-doctor-reply");
   setTimeout(() => renderEmotionChart(bed), 200);
-  loadPrescriptionReviews(bed);
+  // 此函式已於 5ff0796 隨生理感測功能移除，保留呼叫但避免拋出錯誤
+  if (typeof loadPrescriptionReviews === 'function') loadPrescriptionReviews(bed);
 }
 
 // ── 歷史對話紀錄 Modal ────────────────────────────────────────────────
@@ -4523,7 +4550,7 @@ const observers = new MutationObserver(() => {
   if (id === 'screen-medical') loadPatientMessages();
   if (id === 'screen-doctor') loadDoctorList();
   if (id === 'screen-crowd') { loadCrowdData(); startCrowdNotifPoll(); }
-  if (id === 'screen-doctor' || id === 'screen-doctor-reply') startDoctorEmotionPoll();
+  if ((id === 'screen-doctor' || id === 'screen-doctor-reply') && typeof startDoctorEmotionPoll === 'function') startDoctorEmotionPoll();
 });
 document.querySelectorAll('.screen').forEach(s =>
   observers.observe(s, { attributes: true, attributeFilter: ['class'] })
