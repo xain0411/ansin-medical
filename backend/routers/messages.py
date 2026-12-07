@@ -216,29 +216,6 @@ async def send_patient_message(msg: PatientMessage):
                "care_team": care_team, "timestamp": ts, "replied": False,
                "reply_text": None, "ttas_level": msg.ttas_level or 3, **extra}
 
-    # 更新 PENDING_PATIENTS
-    msg_text = msg.text or f"[{msg.emotion}]"
-    ttas_lvl = msg.ttas_level or 3
-    pending = next((p for p in state.PENDING_PATIENTS if p["bed"] == msg.bed), None)
-    if pending:
-        pending["unread"] += 1
-        pending["latest_emotion"] = msg.emotion
-        pending["timestamp"] = ts
-        pending["latest_message"] = msg_text
-        pending["latest_ttas_level"] = ttas_lvl
-    else:
-        state.PENDING_PATIENTS.append({
-            "bed": msg.bed,
-            "patient_name": patient.get("name", "病患"),
-            "latest_emotion": msg.emotion,
-            "latest_message": msg_text,
-            "unread": 1,
-            "hospital": patient.get("hospital", ""),
-            "timestamp": ts,
-            "latest_ttas_level": ttas_lvl,
-            "care_team": care_team,
-        })
-
     asyncio.create_task(_background_route(new_msg))
     return {"success": True, "message": new_msg}
 
@@ -251,9 +228,6 @@ async def _background_route(msg: dict):
         route = "attending" if lvl <= 2 else "resident" if lvl == 3 else "nurse"
 
     msg["route"] = route
-    pending = next((p for p in state.PENDING_PATIENTS if p["bed"] == msg.get("bed")), None)
-    if pending:
-        pending["latest_route"] = route
 
     # 更新 DB 的 extra.route
     try:
@@ -275,7 +249,7 @@ async def _background_route(msg: dict):
             if not any(n["id"] == msg["id"] for n in fdb.NURSE_QUEUE):
                 fdb.NURSE_QUEUE.append(dict(msg))
         # ETA 通知
-        nurse_name = (pending or {}).get("care_team", {}).get("nurse", {}).get("name", "護理師") if pending else "護理師"
+        nurse_name = (msg.get("care_team") or {}).get("nurse", {}).get("name", "護理師")
         notice_id = f"eta_{bed}_{int(_dt.now().timestamp())}"
         state.ETA_NOTICES[:] = [n for n in state.ETA_NOTICES if n["patient_id"] != patient_id]
         state.ETA_NOTICES.append({
@@ -326,24 +300,15 @@ async def triage_message(req: TriageRequest):
 
 @router.get("/api/nurse/messages")
 def get_nurse_messages(hospital: Optional[str] = None):
-    try:
-        msgs = db.get_queue("nurse")
-    except Exception:
-        import fake_db as fdb
-        msgs = list(fdb.NURSE_QUEUE)
+    """護理站：messages 為待處理（依急迫度排序），done 為最近處理完的 30 則。"""
+    msgs = db.get_queue("nurse")
+    done = db.get_queue("nurse", processed=True, limit=30)
     if hospital:
-        try:
-            def _get_hosp(pid):
-                u = db.get_user(pid) or {}
-                return u.get("hospital", "")
-        except Exception:
-            import fake_db as fdb
-            def _get_hosp(pid):
-                return fdb.USERS.get(pid, {}).get("hospital", "")
-        msgs = [m for m in msgs if _get_hosp(m.get("patient_id", "")) == hospital]
-    return {"messages": sorted(msgs, key=lambda x: (x.get("ttas_level") if x.get("ttas_level") is not None else 4, x.get("timestamp") or ""))}
-
-
+        hosp = {uid: u.get("hospital", "") for uid, u in (db.get_all_users() or {}).items()}
+        msgs = [m for m in msgs if hosp.get(m.get("patient_id", "")) == hospital]
+        done = [m for m in done if hosp.get(m.get("patient_id", "")) == hospital]
+    lvl = lambda x: x.get("ttas_level") if x.get("ttas_level") is not None else 4
+    return {"messages": sorted(msgs, key=lambda x: (lvl(x), x.get("timestamp") or "")), "done": done}
 
 
 @router.post("/api/nurse/seen")
@@ -450,19 +415,10 @@ async def nurse_reply(body: dict):
                 break
         bed = msg.get("bed", "")
 
-    # 更新 PENDING_PATIENTS
-    try:
-        all_msgs = db.get_messages_by_bed(bed)
-    except Exception:
-        import fake_db as fdb
-        all_msgs = [m for m in fdb.MESSAGES if m.get("bed") == bed]
-    unreplied = [m for m in all_msgs if not m.get("replied")]
-    if not unreplied:
-        state.PENDING_PATIENTS[:] = [p for p in state.PENDING_PATIENTS if p["bed"] != bed]
-
     patient_id = msg.get("patient_id", "")
     asyncio.create_task(ws_mgr.push(patient_id,
         {"event": "new_reply", "role": "nurse", "nurse_name": nurse_name}))
+    await ws_mgr.push_role("nurse", {"event": "nurse_updated", "bed": bed})
     return {"success": True}
 
 
@@ -474,29 +430,15 @@ async def nurse_reply(body: dict):
 def get_pending_patients(hospital: Optional[str] = None,
                          doctor_type: Optional[str] = None,
                          doctor_id: Optional[str] = None):
-    try:
-        state.rebuild_patient_lists()  # 以資料庫為準，重啟前後結果一致
-    except Exception:
-        pass  # 資料庫不可用時沿用記憶體中的清單
-    pending = list(state.PENDING_PATIENTS)
-    done    = list(state.DONE_PATIENTS)
-    if doctor_id:
-        role_key = "resident" if doctor_type == "resident" else "attending"
-        def belongs(p):
-            return (p.get("care_team", {}).get(role_key, {}).get("id") == doctor_id
-                    and p.get("latest_route", "") == role_key)
-        pending = [p for p in pending if belongs(p)]
-        done    = [p for p in done    if belongs(p)]
-    else:
-        if doctor_type == "resident":
-            pending = [p for p in pending if p.get("latest_route") == "resident"]
-            done    = [p for p in done    if p.get("latest_route") == "resident"]
-        elif doctor_type == "attending":
-            pending = [p for p in pending if p.get("latest_route") == "attending"]
-            done    = [p for p in done    if p.get("latest_route") == "attending"]
-        if hospital:
-            pending = [p for p in pending if p.get("hospital") == hospital]
-            done    = [p for p in done    if p.get("hospital") == hospital]
+    roles = [doctor_type] if doctor_type in ("resident", "attending") else ["attending", "resident"]
+    pending, done = [], []
+    for role in roles:
+        p, d = state.doctor_lists(role, doctor_id or None)
+        pending += p
+        done += d
+    if hospital:
+        pending = [p for p in pending if p.get("hospital") == hospital]
+        done = [p for p in done if p.get("hospital") == hospital]
     total = len(done) + len(pending)
     urgent = sum(1 for p in pending if p.get("latest_ttas_level", 3) <= 2)
     avg_hr, avg_min = (2, 15) if total < 5 else (4, 30)
@@ -629,37 +571,6 @@ async def doctor_reply(reply: DoctorReply):
             if reply.reply_eta:
                 m2["reply_eta"] = reply.reply_eta
 
-    bed = msg.get("bed", "")
-    try:
-        all_msgs = db.get_messages_by_bed(bed)
-    except Exception:
-        import fake_db as fdb
-        all_msgs = [m for m in fdb.MESSAGES if m.get("bed") == bed]
-
-    unreplied = [m for m in all_msgs if not m.get("replied")]
-    pending_badge = next((p for p in state.PENDING_PATIENTS if p["bed"] == bed), None)
-    if pending_badge:
-        pending_badge["unread"] = len(unreplied)
-    if not unreplied:
-        pending_entry = next((p for p in state.PENDING_PATIENTS if p["bed"] == bed), None)
-        state.PENDING_PATIENTS[:] = [p for p in state.PENDING_PATIENTS if p["bed"] != bed]
-        if not any(p["bed"] == bed for p in state.DONE_PATIENTS):
-            try:
-                patient_user = db.get_user(msg.get("patient_id", "")) or {}
-            except Exception:
-                import fake_db as fdb
-                patient_user = fdb.USERS.get(msg.get("patient_id", ""), {})
-            state.DONE_PATIENTS.append({
-                "bed": bed,
-                "patient_name": patient_user.get("name", "病患"),
-                "latest_emotion": "✅", "unread": 0,
-                "hospital": patient_user.get("hospital", ""),
-                "timestamp": msg.get("timestamp", ""),
-                "care_team": (pending_entry or {}).get("care_team", {}),
-                "latest_ttas_level": (pending_entry or {}).get("latest_ttas_level", 0),
-                "latest_route": (pending_entry or {}).get("latest_route", ""),
-            })
-
     patient_id = msg.get("patient_id", "")
     await ws_mgr.push(patient_id, {"event": "new_reply", "role": doctor_role})
     await ws_mgr.push_role("resident",  {"event": "pending_updated"})
@@ -668,32 +579,20 @@ async def doctor_reply(reply: DoctorReply):
 
 
 @router.post("/api/doctor/pending/{bed}/done")
-async def mark_doctor_done(bed: str):
-    pending_entry = next((p for p in state.PENDING_PATIENTS if p["bed"] == bed), None)
-    if not pending_entry:
+async def mark_doctor_done(bed: str, doctor_type: Optional[str] = None):
+    """醫師按「完成」：只結案分流給自己（主治或住院）的未回覆訊息，不影響另一位醫師與護理師。"""
+    roles = (doctor_type,) if doctor_type in ("resident", "attending") else ("resident", "attending")
+    closed = 0
+    for m in db.get_messages_by_bed(bed):
+        if not m.get("replied") and not m.get("doctor_done") and m.get("route") in roles:
+            db.update_message_extra(m["id"], doctor_done=True)
+            db.mark_queue_processed(m["id"])
+            closed += 1
+    if not closed and not any(m.get("route") in roles for m in db.get_messages_by_bed(bed)):
         raise HTTPException(404, "找不到該病床")
-    # 持久化：該床所有未回覆訊息標記為醫師已處理，重啟後重建清單時不會再出現
-    try:
-        for m in db.get_messages_by_bed(bed):
-            if not m.get("replied"):
-                db.update_message_extra(m["id"], doctor_done=True)
-    except Exception:
-        pass
-    state.PENDING_PATIENTS[:] = [p for p in state.PENDING_PATIENTS if p["bed"] != bed]
-    if not any(p["bed"] == bed for p in state.DONE_PATIENTS):
-        state.DONE_PATIENTS.append({
-            "bed": bed,
-            "patient_name": pending_entry.get("patient_name", "病患"),
-            "latest_emotion": "✅", "unread": 0,
-            "hospital": pending_entry.get("hospital", ""),
-            "timestamp": pending_entry.get("timestamp", ""),
-            "care_team": pending_entry.get("care_team", {}),
-            "latest_ttas_level": pending_entry.get("latest_ttas_level", 0),
-            "latest_route": pending_entry.get("latest_route", ""),
-        })
     await ws_mgr.push_role("resident",  {"event": "pending_updated"})
     await ws_mgr.push_role("attending", {"event": "pending_updated"})
-    return {"success": True}
+    return {"success": True, "closed": closed}
 
 
 @router.post("/api/nurse/message/{msg_id}/done")
@@ -716,14 +615,7 @@ async def mark_nurse_done(msg_id: int):
             m2["replied"] = True
             m2["reply_text"] = m2.get("reply_text") or "（已標記完成）"
     bed = msg.get("bed", "")
-    try:
-        all_msgs = db.get_messages_by_bed(bed)
-    except Exception:
-        import fake_db as fdb
-        all_msgs = [m for m in fdb.MESSAGES if m.get("bed") == bed]
-    if not [m for m in all_msgs if not m.get("replied")]:
-        state.PENDING_PATIENTS[:] = [p for p in state.PENDING_PATIENTS if p["bed"] != bed]
-    await ws_mgr.push_role("nurse", {"event": "new_message", "bed": bed})
+    await ws_mgr.push_role("nurse", {"event": "nurse_updated", "bed": bed})
     return {"success": True}
 
 

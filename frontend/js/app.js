@@ -62,6 +62,10 @@ function _handleWSEvent(msg) {
       // 待辦更新 → 醫師端刷新
       if (role === 'doctor') loadDoctorList();
       break;
+    case 'nurse_updated':
+      // 護理站有訊息被回覆或完成 → 其他護理師畫面同步
+      if (role === 'nurse') loadNurseMessages();
+      break;
   }
 }
 
@@ -302,6 +306,7 @@ async function autoLogin(userId, password, bed = "") {
 // ════════════════════════════════════════════════
 let _nurseFilter = 'all';
 let _nurseMsgData = [];
+let _nurseDoneData = [];   // 最近處理完的訊息（後端 done）
 let _nurseReplyMsgId = null;
 let _nurseReplyMsgFull = null;   // 當前開啟 modal 的完整 message 物件
 
@@ -311,6 +316,7 @@ async function loadNurseMessages() {
     const qs = hospital ? '?hospital=' + encodeURIComponent(hospital) : '';
     const data = await fetch(`/api/nurse/messages${qs}`).then(r => r.json());
     _nurseMsgData = data.messages || [];
+    _nurseDoneData = data.done || [];
     renderNurseMsgs();
     updateNurseStats();
   } catch(e) { showToast("載入訊息失敗"); }
@@ -403,7 +409,7 @@ function renderNurseMsgs() {
   // 已完成列表
   const doneList = document.getElementById('nurseDoneList');
   if (doneList) {
-    const doneMsgs = _nurseMsgData.filter(m => m.replied);
+    const doneMsgs = _nurseDoneData;
     if (doneMsgs.length === 0) {
       doneList.innerHTML = '<div style="text-align:center;color:#aaa;margin:16px 0;font-size:.85rem">尚無已完成項目</div>';
     } else {
@@ -521,10 +527,11 @@ document.getElementById('nurseRefreshBtn')?.addEventListener('click', () => load
 document.getElementById('nurseReplySubmitBtn')?.addEventListener('click', async () => {
   const text = document.getElementById('nurseReplyText').value.trim();
   if (!text) { showToast("請輸入回覆內容"); return; }
-  await fetch('/api/nurse/reply', {
+  const res = await fetch('/api/nurse/reply', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ message_id: _nurseReplyMsgId, reply_text: text, nurse_id: state.currentUser?.id || 'nurse_001' })
-  });
+  }).catch(() => null);
+  if (!res?.ok) { showToast("⚠️ 回覆送出失敗，請重試"); return; }
   document.getElementById('nurseReplyModal').style.display = 'none';
   showToast("回覆已送出 ✅");
   await loadNurseMessages();
@@ -2212,9 +2219,9 @@ function renderPendingList(pending, done, stats) {
           <span class="todo-done-icon">✅</span>${p.bed}號病房 - ${p.patient_name}
           <span class="todo-hospital">${p.hospital || '未知醫院'}</span>
         </div>
-        <div class="todo-emotion" style="display:flex; justify-content:space-between; margin-top:4px;">
-           <span>${p.latest_emotion}</span>
-           <span class="todo-time">${p.timestamp || ''}</span>
+        <div class="todo-emotion" style="display:flex; justify-content:space-between; margin-top:4px;gap:8px;">
+           <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#888;font-size:.85rem">${p.latest_message ? escHtml(p.latest_message) : ''}</span>
+           <span class="todo-time" style="flex-shrink:0">${p.timestamp || ''}</span>
         </div>
       </div>
       <div style="display:flex; align-items:center; gap:8px; margin-left:12px; flex-shrink:0;">
@@ -2273,7 +2280,8 @@ function renderPendingList(pending, done, stats) {
       btn.disabled = true;
       btn.textContent = '處理中…';
       try {
-        await fetch(`/api/doctor/pending/${encodeURIComponent(bed)}/done`, { method: 'POST' });
+        const r = await fetch(`/api/doctor/pending/${encodeURIComponent(bed)}/done?doctor_type=${_doctorType}`, { method: 'POST' });
+        if (!r.ok) throw new Error(r.status);
         showToast(`✅ ${bed} 號病房已標記完成`);
         await loadDoctorList();
       } catch {
@@ -2331,7 +2339,6 @@ document.getElementById("priorityFilter")?.addEventListener("change", () => {
 
 async function openDoctorReply(bed, patientRow) {
   state.currentBed = bed;
-  document.getElementById("llmPreview").style.display = "none";
   document.getElementById("doctorReplyText").value = "";
   _chatHistory = [];
 
@@ -2368,7 +2375,7 @@ async function openDoctorReply(bed, patientRow) {
     // 依醫師角色過濾：用 route 欄位決定，fallback 才用 TTAS level
     const roleKey = _doctorType === 'resident' ? 'resident' : 'attending';
     const unreplied = msgs.filter((m) => {
-      if (m.replied) return false;
+      if (m.replied || m.doctor_done) return false;
       if (m.route) return m.route === roleKey;
       // fallback（舊資料無 route 欄位）
       return _doctorType === 'resident' ? m.ttas_level <= 3 : m.ttas_level <= 2;
@@ -2456,7 +2463,7 @@ async function openDoctorReply(bed, patientRow) {
       const metaEl = document.getElementById('historyBtnMeta');
       if (metaEl) {
         const total = sorted.length;
-        const unread = sorted.filter(m => !m.replied).length;
+        const unread = sorted.filter(m => !m.replied && !m.doctor_done).length;
         metaEl.textContent = total
           ? `共 ${total} 則・${unread > 0 ? `${unread} 則待回覆` : '全部已回覆'}`
           : '尚無對話紀錄';
@@ -2480,7 +2487,7 @@ function openHistoryModal() {
 
   const patientName = document.getElementById('replyPatientName')?.textContent || '病患';
   const total  = msgs.length;
-  const unread = msgs.filter(m => !m.replied).length;
+  const unread = msgs.filter(m => !m.replied && !m.doctor_done).length;
   if (meta) meta.textContent = `${patientName} · 共 ${total} 則・${unread > 0 ? unread + ' 則待回覆' : '全部已回覆'}`;
 
   const emotionEmoji = { '開心':'😊','難過':'😟','焦慮':'😰','有問題':'🤔' };
@@ -2512,7 +2519,9 @@ function openHistoryModal() {
                <div style="font-size:0.68rem;color:${replyCl};font-weight:700;margin-bottom:3px">↩ ${replierLabel}</div>
                ${escHtml(m.reply_text)}
              </div>`
-          : `<div style="margin-top:6px;font-size:0.72rem;color:#e67e22;font-weight:700">⏳ 尚未回覆</div>`;
+          : m.doctor_done
+            ? `<div style="margin-top:6px;font-size:0.72rem;color:#2e7d32;font-weight:700">✅ 醫師已標記完成（未文字回覆）</div>`
+            : `<div style="margin-top:6px;font-size:0.72rem;color:#e67e22;font-weight:700">⏳ 尚未回覆</div>`;
         const aiDetail = lvl ? `
           <div id="aiDetail_${i}" style="display:none;margin-top:8px;padding:8px 10px;background:#f8f9ff;
                border-radius:8px;border:1px solid #e0e4ff;font-size:0.75rem;color:#444;line-height:1.6">
@@ -2586,7 +2595,7 @@ async function openNurseHistoryModal(bed) {
       new Date(a.timestamp.replace(/\//g,'-')) - new Date(b.timestamp.replace(/\//g,'-'))
     );
     const total  = msgs.length;
-    const unread = msgs.filter(m => !m.replied).length;
+    const unread = msgs.filter(m => !m.replied && !m.doctor_done).length;
     if (meta) meta.textContent = `${bed}號病房 · 共 ${total} 則・${unread > 0 ? unread + ' 則待回覆' : '全部已回覆'}`;
 
     const LVLCOLOR = {1:'#b71c1c',2:'#e53935',3:'#ff6f00',4:'#ffc107',5:'#9e9e9e'};
@@ -2614,7 +2623,9 @@ async function openNurseHistoryModal(bed) {
                          border-left:3px solid ${replyBord2};font-size:0.82rem;color:#333;line-height:1.5">
                <div style="font-size:0.68rem;color:${replyCl2};font-weight:700;margin-bottom:3px">↩ ${replierLabel2}</div>
                ${escHtml(m.reply_text)}</div>`
-          : `<div style="margin-top:6px;font-size:0.72rem;color:#e67e22;font-weight:700">⏳ 尚未回覆</div>`;
+          : m.doctor_done
+            ? `<div style="margin-top:6px;font-size:0.72rem;color:#2e7d32;font-weight:700">✅ 醫師已標記完成（未文字回覆）</div>`
+            : `<div style="margin-top:6px;font-size:0.72rem;color:#e67e22;font-weight:700">⏳ 尚未回覆</div>`;
         const aiDetail = lvl ? `
           <div id="nai_${i}" style="display:none;margin-top:8px;padding:8px 10px;background:#f8f9ff;
                border-radius:8px;border:1px solid #e0e4ff;font-size:0.75rem;color:#444;line-height:1.6">
@@ -2699,9 +2710,7 @@ function selectDoctorMsg(msgId) {
     btn.style.color = active ? 'white' : '#555';
     btn.style.borderColor = active ? '#6c5ce7' : 'rgba(0,0,0,0.12)';
   });
-  // 清除 AI 建議與輸入框
-  const llmPrev = document.getElementById('llmPreview');
-  if (llmPrev) llmPrev.style.display = 'none';
+  // 清除輸入框
   const replyTxt = document.getElementById('doctorReplyText');
   if (replyTxt) replyTxt.value = '';
 }
@@ -3222,10 +3231,7 @@ document.getElementById("btnEmpathyRewrite")?.addEventListener("click", async ()
 });
 
 document.getElementById("btnSendReply")?.addEventListener("click", async () => {
-  // 優先用 AI 建議（若有），否則用輸入框
-  const llmText   = document.getElementById("llmText")?.textContent?.trim() || '';
-  const replyText = document.getElementById("doctorReplyText").value.trim();
-  const finalText = llmText || replyText;
+  const finalText = document.getElementById("doctorReplyText").value.trim();
   if (!finalText) {
     showToast("⚠️ 請輸入回覆內容");
     return;
@@ -3237,7 +3243,6 @@ document.getElementById("btnSendReply")?.addEventListener("click", async () => {
   try {
     await api.sendDoctorReply(state.currentMsgId, finalText, "");
     showToast("✅ 回覆已傳送給病患");
-    document.getElementById("llmPreview").style.display = "none";
     state.currentMsgId = null;
     await loadDoctorList();
     setTimeout(() => goTo("screen-doctor"), 600);
@@ -3288,9 +3293,14 @@ async function switchLbTab(period, btn) {
   } else {
     document.getElementById('leaderboardList').innerHTML =
       '<div class="skeleton" style="margin:4px 0;height:32px"></div>'.repeat(3);
-    const data = await api.getLeaderboard(period);
-    _lbCache[period] = data;
-    renderLeaderboard(data, userId);
+    try {
+      const data = await api.getLeaderboard(period);
+      _lbCache[period] = data;
+      renderLeaderboard(data, userId);
+    } catch {
+      document.getElementById('leaderboardList').innerHTML =
+        '<div style="text-align:center;color:#aaa;padding:12px">排行榜載入失敗，請稍後再試</div>';
+    }
   }
 }
 
@@ -4888,12 +4898,15 @@ function stopChatVoice(send) {
 // ══════════════════════════════════════════════════════
 let _currentPatientTab = 'notif';
 
-function openPatientFriendPanel() {
+function openPatientFriendPanel(tab = 'notif') {
   const panel   = document.getElementById('patientFriendPanel');
   const overlay = document.getElementById('patientFriendOverlay');
   if (!panel) return;
   overlay.style.display = 'block';
   panel.classList.add('open');
+  // 🔔 開「通知」分頁；首頁「好友訊息」卡片直接開「好友聊天」分頁
+  const tabBtn = document.getElementById(tab === 'friend' ? 'patientTabFriend' : 'patientTabNotif');
+  if (tabBtn && typeof switchPatientTab === 'function') switchPatientTab(tab, tabBtn);
   const uid = state.currentUser?.id;
   if (uid) {
     // 載入通知

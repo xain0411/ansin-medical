@@ -363,6 +363,21 @@ function _drawMoodChart(canvasId, d, holder) {
   const pts = (arr, y) => arr.map((r) => ({ x: t(r.at), y: y(r) }));
   const views = d.vision_views.filter((v) => v.after);
   const xs = [...d.gad7, ...d.moods, ...views].map((r) => t(r.at));
+  // 沒有任何資料時不畫空白座標軸（時間軸會顯示成 1/1），改顯示提示文字
+  let empty = canvas.parentElement.querySelector('.fx-chart-empty');
+  if (!xs.length) {
+    canvas.style.display = 'none';
+    if (!empty) {
+      empty = document.createElement('div');
+      empty.className = 'fx-hint fx-chart-empty';
+      empty.style.cssText = 'padding:28px 8px;text-align:center';
+      empty.textContent = '尚無心情紀錄（填寫 GAD-7、留言或看完任意視界後會出現）';
+      canvas.after(empty);
+    }
+    return;
+  }
+  canvas.style.display = '';
+  empty?.remove();
   const sameDay = xs.length && (Math.max(...xs) - Math.min(...xs)) < 36 * 3600 * 1000;
   const fmtX = (v) => sameDay
     ? new Date(v).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })

@@ -1,14 +1,10 @@
 """
 backend/state.py — 執行期共享 in-memory 狀態
-醫師的待處理/已完成清單在啟動時從 messages 表重建（rebuild_patient_lists），
-其餘為純 transient（ETA、情緒警報、評分）。
+醫師的待處理/已完成清單不放在這裡，每次由 doctor_lists() 從 messages 表計算。
+這裡只放 transient 資料（ETA、情緒警報、評分）。
 """
 from datetime import datetime
 from typing import List
-
-# ── 待回覆 / 已完成病患（從 messages 表重建）──────────
-PENDING_PATIENTS: List[dict] = []
-DONE_PATIENTS: List[dict] = []
 
 # ── 醫師預計回覆時間通知（transient）──────────────────
 ETA_NOTICES: List[dict] = []
@@ -42,9 +38,6 @@ def seed_from_fake_db():
         print(f"[STATE] seed_from_fake_db 失敗：{e}")
 
 
-_DOCTOR_ROUTES = ("resident", "attending")
-
-
 def _ts(m: dict) -> datetime:
     try:
         return datetime.strptime(m.get("timestamp") or "", "%Y/%m/%d %H:%M")
@@ -52,40 +45,44 @@ def _ts(m: dict) -> datetime:
         return datetime.min
 
 
-def rebuild_patient_lists() -> None:
-    """依 messages 表重建醫師端的待處理/已完成清單，讓容器重啟後不會漏掉未回覆的訊息。
+def doctor_lists(role: str, doctor_id: str | None = None) -> tuple[list, list]:
+    """依 messages 表算出某位醫師的待處理／已完成病患（每次從資料庫計算，不留記憶體副本）。
 
-    - 待處理：該床有尚未回覆、也未被醫師標記完成的訊息
-    - 代表訊息：取未處理訊息中最緊急（TTAS 等級最小）的一則，避免較新的輕微訊息蓋過危急訊息
+    - 只看分流（route）給這個角色的訊息：主治看 attending、住院看 resident，
+      同一位病患可以同時出現在兩位醫師的清單，各自處理自己的部分。
+    - 待處理：有分給此角色、尚未回覆、也未按「完成」的訊息
+    - 代表訊息：未處理訊息中最緊急（TTAS 等級最小）的一則
+    - doctor_id：只列出照護團隊中此角色是這位醫師的病患
     """
     from backend import database as db
     users = {u.get("bed"): u for u in (db.get_all_users() or {}).values() if u.get("role") == "patient"}
     by_bed: dict = {}
     for m in db.get_all_messages():
-        by_bed.setdefault(m.get("bed"), []).append(m)
+        if m.get("route") == role:
+            by_bed.setdefault(m.get("bed"), []).append(m)
 
     pending, done = [], []
     for bed, msgs in by_bed.items():
-        msgs.sort(key=_ts)
-        latest = msgs[-1]
-        open_msgs = [m for m in msgs if not m.get("replied") and not m.get("doctor_done")]
-        rep = min(open_msgs, key=lambda m: (m.get("ttas_level") or 5, -_ts(m).timestamp())) if open_msgs else latest
         u = users.get(bed, {})
+        team = u.get("care_team") or msgs[-1].get("care_team") or {}
+        if doctor_id and (team.get(role) or {}).get("id") != doctor_id:
+            continue
+        msgs.sort(key=_ts)
+        open_msgs = [m for m in msgs if not m.get("replied") and not m.get("doctor_done")]
+        rep = (min(open_msgs, key=lambda m: (m.get("ttas_level") or 5, -_ts(m).timestamp()))
+               if open_msgs else msgs[-1])
         entry = {
             "bed": bed,
             "patient_name": u.get("name", "病患"),
             "hospital": u.get("hospital", ""),
-            "care_team": u.get("care_team") or rep.get("care_team") or {},
+            "care_team": team,
             "latest_emotion": rep.get("emotion", "") if open_msgs else "✅",
             "latest_message": rep.get("text", ""),
             "latest_ttas_level": rep.get("ttas_level") or 0,
-            "latest_route": rep.get("route", ""),
+            "latest_route": role,
             "timestamp": rep.get("timestamp", ""),
             "unread": len(open_msgs),
         }
         (pending if open_msgs else done).append(entry)
-
-    PENDING_PATIENTS[:] = pending
-    DONE_PATIENTS[:] = done
-    print(f"[STATE] 待處理 {len(pending)} 床、已完成 {len(done)} 床（從資料庫重建）")
-
+    done.sort(key=lambda e: _ts(e), reverse=True)
+    return pending, done

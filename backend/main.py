@@ -34,10 +34,6 @@ app.add_middleware(
 def _startup():
     database.init_db()
     state.seed_from_fake_db()
-    try:
-        state.rebuild_patient_lists()
-    except Exception as e:  # 資料庫不可用時清單維持空白，不影響其他功能
-        print(f"[STATE] 重建待處理清單失敗：{e}")
     # 背景預熱 CLIP / CLAP 模型，避免第一次請求等待過久
     # 兩個模型在同一條背景執行緒依序載入：平行載入會同時 import huggingface_hub，
     # 偶發循環匯入錯誤導致兩個模型都載入失敗

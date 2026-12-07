@@ -475,20 +475,22 @@ def update_message_extra(msg_id: int, **kwargs):
 # CRUD — queues
 # ══════════════════════════════════════════════════════════════
 
-def get_queue(queue_type: str) -> list:
-    """取得未處理的佇列項目，並 JOIN messages 取得完整訊息資料。"""
+def get_queue(queue_type: str, processed: bool = False, limit: int = 200) -> list:
+    """取得佇列項目，並 JOIN messages 取得完整訊息資料。
+    processed=False：待處理（依急迫度排序）；True：已處理（最近處理的在前）。"""
+    order = "q.id DESC" if processed else "m.ttas_level, m.timestamp"
     with get_conn() as conn:
         cur = conn.cursor()
         cur.execute(
-            """SELECT q.id AS q_id, q.queue_type, q.message_id, q.patient_id,
+            f"""SELECT q.id AS q_id, q.queue_type, q.message_id, q.patient_id,
                       q.bed, q.processed, q.created_at,
                       m.content, m.emotion, m.ttas_level, m.replied,
                       m.reply_text, m.reply_by, m.timestamp, m.extra
                FROM queues q
                LEFT JOIN messages m ON m.id = q.message_id
-               WHERE q.queue_type=%s AND q.processed=FALSE
-               ORDER BY m.ttas_level, m.timestamp""",
-            (queue_type,),
+               WHERE q.queue_type=%s AND q.processed=%s
+               ORDER BY {order} LIMIT %s""",
+            (queue_type, processed, limit),
         )
         rows = cur.fetchall()
         results = []

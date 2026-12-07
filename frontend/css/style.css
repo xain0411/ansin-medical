@@ -2258,30 +2258,6 @@ body {
   color: var(--green-dark);
 }
 
-/* ── AI 預覽 ───────────────────────────────────── */
-.llm-preview {
-  background: linear-gradient(135deg, #fffbeb, #fef3c7);
-  border: 1.5px dashed var(--orange-main);
-  border-radius: 14px;
-  padding: 14px 18px;
-  font-size: 0.88rem;
-  color: var(--text-mid);
-  line-height: 1.7;
-  flex-shrink: 0;
-  max-height: 120px;
-  overflow-y: auto;
-}
-
-.llm-preview-label {
-  font-size: 0.75rem;
-  font-weight: 800;
-  color: var(--orange-main);
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
 /* ── 快速回覆 ──────────────────────────────────── */
 .quick-reply-row {
   display: flex;

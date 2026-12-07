@@ -5,6 +5,7 @@ backend/routers/intake.py — 新功能 1：AI 客服與病患需求追問
   - L1–L3 或偵測到自傷意念 → 立即建立訊息並通知負責的護理師與醫師，結束追問
   - L4–L5 且資訊不足      → AI 再追問一題（最多 MAX_FOLLOWUPS 題）
   - 資訊足夠 / 達上限 / 病患按「直接送出」→ 由 AI 整理需求後送給對應醫護人員
+每輪追問用不思考模式（約 3–5 秒）；只有最後整理（_finalize）開啟思考，讓摘要更準確。
 """
 from __future__ import annotations
 
@@ -107,6 +108,40 @@ def _triage(transcript: list) -> dict:
     return r
 
 
+FINAL_SYSTEM_PROMPT = """你是住院病房的護理助理，要把病患與 AI 客服的對話整理成交給醫護人員的需求摘要。
+規則：
+- 只寫病患在對話中「明確說出」的內容，不推測、不補充；病患沒回答的問題就寫「未提供」。
+- 數字照病患原意：病患說「3 分」是嚴重度分數，不是時間。
+- needs_summary：條列（以「；」分隔）症狀、開始時間、嚴重度、病患想要的協助，100 字內。
+- summary：一句話（20 字內）。
+- route：nurse（一般照護、生活需求）、resident（需醫師評估但不危急）、attending（危急）。"""
+
+_FINAL_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["needs_summary", "summary", "category", "route"],
+    "properties": {
+        "needs_summary": {"type": "string"},
+        "summary": {"type": "string"},
+        "category": {"type": "string"},
+        "route": {"type": "string", "enum": ["nurse", "resident", "attending"]},
+    },
+}
+
+
+def _finalize(transcript: list, triage: dict) -> dict:
+    """對話結束、要轉交醫護人員時，開啟思考重新整理一次（每輪追問仍用不思考模式求快）。
+    AI 無法使用時沿用最後一輪的判讀結果。"""
+    lines = [("病患" if t["role"] == "patient" else "AI") + "：" + t["text"] for t in transcript]
+    try:
+        r = call_json(FINAL_SYSTEM_PROMPT,
+                      [{"role": "user", "content": "完整對話：\n" + "\n".join(lines)}],
+                      _FINAL_SCHEMA, effort="low")
+    except LLMUnavailable:
+        return triage
+    return {**triage, **r}
+
+
 def _is_urgent(t: dict) -> bool:
     return t["ttas_level"] <= 3 or bool(t.get("self_harm_detected"))
 
@@ -205,6 +240,7 @@ async def intake_message(req: IntakeTurn):
         reply = triage["reply_to_patient"]
     else:
         status = "sent"
+        triage = await asyncio.to_thread(_finalize, transcript, triage)
         message_id = await _deliver(session, triage, req.emotion, urgent=False)
         reply = f"已整理您的需求並轉交給{_ROUTE_NAME[triage['route']]}，會盡快回覆您。"
 
@@ -227,10 +263,12 @@ async def intake_submit(session_id: int, emotion: str | None = None):
     if not triage:
         raise HTTPException(400, "尚未有任何對話內容")
     urgent = _is_urgent(triage)
+    if not urgent:  # 危急的已在當輪立即送出；這裡只處理一般需求
+        triage = await asyncio.to_thread(_finalize, session["transcript"], triage)
     message_id = await _deliver(session, triage, emotion, urgent)
     status = "escalated" if urgent else "sent"
     reply = f"已整理您的需求並轉交給{_ROUTE_NAME[triage['route']]}，會盡快回覆您。"
     transcript = list(session["transcript"]) + [{"role": "ai", "text": reply,
                                                   "at": datetime.now().isoformat(timespec="seconds")}]
-    store.update_intake(session_id, transcript=transcript, status=status, message_id=message_id)
+    store.update_intake(session_id, transcript=transcript, triage=triage, status=status, message_id=message_id)
     return {"session_id": session_id, "status": status, "reply": reply, "message_id": message_id}
