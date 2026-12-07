@@ -91,9 +91,9 @@ docker compose down -v           # 關閉並清空資料，下次啟動恢復成
 |------|---------|
 | `docker: command not found` 或 `Cannot connect to the Docker daemon` | Docker Desktop 沒有安裝或沒有打開 |
 | `port is already allocated`（8001 或 5432） | 有其他程式占用該 port。關掉該程式，或修改 `docker-compose.yml` 中 `ports` 冒號**左邊**的數字（例如 `"8002:8001"`，網址改為 `localhost:8002`） |
-| 網頁打不開 | 剛啟動時後端需要約 30 秒，稍等後重新整理；或用 `docker compose logs -f backend` 查看 |
+| 網頁打不開或很慢 | 剛啟動時後端需要約 30 秒；第一次啟動後的幾分鐘仍在背景下載 AI 模型，畫面可能較慢。稍等後重新整理，或用 `docker compose logs -f backend` 查看 |
 | AI 回覆「暫時無法使用」 | `OPENAI_API_KEY` 沒填、填錯或額度不足；修改後重新建立容器（見上方） |
-| 地圖出現「For development purposes only」或空白 | Google 地圖金鑰沒填，或金鑰的網站限制沒有加入 `http://localhost:8001/*` |
+| 地圖出現「For development purposes only」或「尚未設定 Google 地圖金鑰」 | Google 地圖金鑰沒填，或金鑰的網站限制沒有加入 `http://localhost:8001/*` |
 | 志工上傳影片後第一次檢查很慢 | AI 影像模型第一次載入中，之後就會變快 |
 
 ---

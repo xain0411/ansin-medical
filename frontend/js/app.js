@@ -1096,10 +1096,12 @@ async function loadTwipcamCameras() {
   if (mapEl && !_gmapReady) {
     mapEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:center;
-                  height:100%;flex-direction:column;gap:12px;
+                  height:100%;flex-direction:column;gap:12px;padding:0 24px;text-align:center;
                   background:#0d1b2e;color:rgba(255,255,255,0.5);font-size:0.85rem">
         <div style="font-size:2rem;animation:pulse 1.2s infinite">🗺️</div>
-        <div>Google Maps 地圖初始化中…</div>
+        <div>${window.GOOGLE_MAPS_KEY === ''
+          ? '尚未設定 Google 地圖金鑰（請在 .env 填入 GOOGLE_MAPS_API_KEY，見 README）'
+          : 'Google Maps 地圖初始化中…'}</div>
       </div>`;
   }
 
