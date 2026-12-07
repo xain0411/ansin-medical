@@ -76,6 +76,16 @@ app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR),   name="uploads")
 def serve_index():
     return os.path.join(FRONTEND_DIR, "index.html")
 
+
+@app.middleware("http")
+async def _no_stale_frontend(request, call_next):
+    """網頁與前端檔案每次都向伺服器確認是否更新（沒變時只回 304，不重新下載），
+    避免更新程式後瀏覽器仍沿用快取的舊版。"""
+    resp = await call_next(request)
+    if request.url.path == "/" or request.url.path.startswith("/static/"):
+        resp.headers["Cache-Control"] = "no-cache"
+    return resp
+
 # ── Routers ─────────────────────────────────────────────
 app.include_router(auth.router)
 app.include_router(messages.router)
