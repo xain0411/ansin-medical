@@ -390,15 +390,24 @@ function _drawMoodChart(canvasId, d, holder) {
         { type: 'scatter', label: '留言/語音心情（0-100）', yAxisID: 'm',
           data: pts(d.moods, (r) => r.score), backgroundColor: '#38b27a',
           pointStyle: d.moods.map((r) => (r.source === 'voice' ? 'triangle' : 'circle')), pointRadius: 5 },
+        // 實心菱形：'star' 只畫線條不填色，會變成看不見的淡灰色；clip:false 讓 0 與 100 分的點不被邊緣切掉
         { type: 'scatter', label: '看完任意視界（1-5 → 0-100）', yAxisID: 'm',
-          data: views.map((v) => ({ x: t(v.at), y: (v.after - 1) * 25 })),
-          backgroundColor: '#8e7cc3', pointStyle: 'star', pointRadius: 8 },
+          data: views.map((v) => ({ x: t(v.at), y: (v.after - 1) * 25, before: v.before, after: v.after })),
+          backgroundColor: '#8e7cc3', borderColor: '#5e4b9c', borderWidth: 1.5,
+          pointStyle: 'rectRot', pointRadius: 7, pointHoverRadius: 9, clip: false },
       ],
     },
     options: {
       responsive: true,
       plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } },
-                 tooltip: { callbacks: { title: (it) => new Date(it[0].parsed.x).toLocaleString('zh-TW') } } },
+                 tooltip: { callbacks: {
+                   title: (it) => new Date(it[0].parsed.x).toLocaleString('zh-TW'),
+                   label: (it) => {
+                     const r = it.raw;
+                     if (r.after == null) return `${it.dataset.label}：${it.parsed.y}`;
+                     return `看完任意視界：${r.before != null ? r.before + ' → ' : ''}${r.after}（1-5）`;
+                   } } } },
+      layout: { padding: { top: 8, bottom: 4 } },
       scales: {
         x: { type: 'linear', ticks: { maxTicksLimit: 6, font: { size: 9 },
              callback: fmtX } },
