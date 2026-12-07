@@ -23,6 +23,7 @@ RUN uv sync --frozen --no-install-project --no-dev
 
 COPY backend ./backend
 COPY frontend ./frontend
+COPY RAG資料庫 ./RAG資料庫
 
 EXPOSE 8001
 CMD ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8001"]

@@ -7,8 +7,7 @@
 backend/uploads
 data
 docs
-RAG資料庫
 *.pdf
 *.mp4
 *.mov
-*.txt
+病患的公開資料集.txt
