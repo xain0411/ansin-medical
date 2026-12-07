@@ -2339,6 +2339,59 @@ document.getElementById("priorityFilter")?.addEventListener("change", () => {
   applyDoctorFilters();
 });
 
+// ── 醫生回覆頁：顯示一則待回覆訊息（開啟回覆頁與切換訊息共用）──
+const DOCTOR_EMOTION_EMOJI = { '開心': '😊', '難過': '😟', '焦慮': '😰', '有問題': '🤔', '✅': '✅' };
+
+function _showDoctorMsg(m) {
+  const emotionEmoji = DOCTOR_EMOTION_EMOJI;
+  const emoBadge = document.getElementById("patientEmotionBadge");
+  const ttasBadgeEl = document.getElementById('doctorTtasBadge');
+  if (!m) {
+    document.getElementById("patientMsgBubble").textContent = "（目前無待回覆訊息）";
+    if (emoBadge) emoBadge.style.display = 'none';
+    if (ttasBadgeEl) ttasBadgeEl.style.display = 'none';
+    return;
+  }
+  state.currentMsgId = m.id;
+  if (emoBadge) emoBadge.style.display = 'none';
+  if (ttasBadgeEl) ttasBadgeEl.style.display = 'none';
+  document.getElementById("patientMsgBubble").textContent = m.text || `[${m.emotion}]`;
+  if (emoBadge && m.emotion) {
+    const emoIcon = emotionEmoji[m.emotion] || m.emotion;
+    emoBadge.textContent = `病患心情：${emoIcon} ${m.emotion}`;
+    emoBadge.style.display = 'inline-flex';
+  }
+  // TTAS 標籤
+  if (ttasBadgeEl && m.ttas_level) {
+    const LEVEL_COLOR = { 1:'#b71c1c', 2:'#e53935', 3:'#ff6f00', 4:'#ffc107', 5:'#9e9e9e' };
+    const LEVEL_ICON  = { 1:'🔴', 2:'🟠', 3:'🟡', 4:'🟢', 5:'⚪' };
+    const lvl = m.ttas_level;
+    const tClr = (lvl===4||lvl===5) ? '#555' : '#fff';
+    const hasScores = m.nrs_estimated != null || m.bsrs_estimated != null;
+    ttasBadgeEl.innerHTML = `
+      <span style="background:${LEVEL_COLOR[lvl]||'#9e9e9e'};color:${tClr};padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:700">${LEVEL_ICON[lvl]||'⚪'} Level ${lvl}｜${m.ttas_category || ''}${m.ttas_summary ? '：' + m.ttas_summary : ''}</span>
+      ${hasScores ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
+        ${m.nrs_estimated != null ? `<span style="font-size:.68rem;background:#fff3e0;color:#e65100;border:1px solid #ffb74d;padding:1px 6px;border-radius:6px">NRS ${m.nrs_estimated}/10</span>` : ''}
+        ${m.bsrs_estimated != null ? `<span style="font-size:.68rem;background:#f3e5f5;color:#6a1b9a;border:1px solid #ce93d8;padding:1px 6px;border-radius:6px">BSRS ${m.bsrs_estimated}/20</span>` : ''}
+        ${m.pcs_level != null ? `<span style="font-size:.68rem;background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;padding:1px 6px;border-radius:6px">PCS L${m.pcs_level}</span>` : ''}
+        ${m.self_harm_detected ? `<span style="font-size:.68rem;background:#ffebee;color:#c62828;border:1px solid #ef9a9a;padding:1px 6px;border-radius:6px;font-weight:700">⚠️ 自傷意念</span>` : ''}
+        ${(m.urgency_flags||[]).includes('bsrs_attention') ? `<span style="font-size:.68rem;background:#fce4ec;color:#880e4f;border:1px solid #f48fb1;padding:1px 6px;border-radius:6px">心理關注</span>` : ''}
+        ${(m.urgency_flags||[]).includes('pain_attention') ? `<span style="font-size:.68rem;background:#fff8e1;color:#f57f17;border:1px solid #ffe082;padding:1px 6px;border-radius:6px">疼痛關注</span>` : ''}
+      </div>` : ''}
+      ${m.ttas_reasoning ? `<div style="margin-top:6px;padding:7px 10px;background:#f0f4ff;border-radius:8px;border-left:3px solid #6c5ce7;font-size:.72rem;color:#444;line-height:1.5">
+        <span style="font-weight:700;color:#6c5ce7">🤖 AI 分析依據：</span>${escHtml(m.ttas_reasoning)}
+      </div>` : ''}`;
+    ttasBadgeEl.style.display = 'block';
+  }
+  // chip 選中樣式
+  document.querySelectorAll('#msgSelectorRow button').forEach(btn => {
+    const active = btn.id === `msgChip_${m.id}`;
+    btn.style.background = active ? '#6c5ce7' : '#f5f5f5';
+    btn.style.color = active ? 'white' : '#555';
+    btn.style.borderColor = active ? '#6c5ce7' : 'rgba(0,0,0,0.12)';
+  });
+}
+
 async function openDoctorReply(bed, patientRow) {
   state.currentBed = bed;
   document.getElementById("doctorReplyText").value = "";
@@ -2349,7 +2402,7 @@ async function openDoctorReply(bed, patientRow) {
   const roomEl     = document.getElementById("replyRoomName");
   const hospChip   = document.getElementById("replyHospitalChip");
   const emoChip    = document.getElementById("replyEmotionChip");
-  const emotionEmoji = { '開心': '😊', '難過': '😟', '焦慮': '😰', '有問題': '🤔', '✅': '✅' };
+  const emotionEmoji = DOCTOR_EMOTION_EMOJI;
 
   if (patientRow) {
     if (nameEl) nameEl.textContent = patientRow.patient_name || bed + '號病患';
@@ -2382,47 +2435,9 @@ async function openDoctorReply(bed, patientRow) {
       // fallback（舊資料無 route 欄位）
       return _doctorType === 'resident' ? m.ttas_level <= 3 : m.ttas_level <= 2;
     });
-    const emoBadge = document.getElementById("patientEmotionBadge");
-
-    // 待回覆訊息（最新的未讀，API 已 newest-first）
-    const firstUnread = unreplied.length > 0 ? unreplied[0] : null;
-    if (firstUnread) {
-      state.currentMsgId = firstUnread.id;
-      document.getElementById("patientMsgBubble").textContent = firstUnread.text || `[${firstUnread.emotion}]`;
-      if (emoBadge && firstUnread.emotion) {
-        const emoIcon = emotionEmoji[firstUnread.emotion] || firstUnread.emotion;
-        emoBadge.textContent = `病患心情：${emoIcon} ${firstUnread.emotion}`;
-        emoBadge.style.display = 'inline-flex';
-      }
-      // TTAS 標籤
-      const ttasBadgeEl = document.getElementById('doctorTtasBadge');
-      if (ttasBadgeEl && firstUnread.ttas_level) {
-        const LEVEL_COLOR = { 1:'#b71c1c', 2:'#e53935', 3:'#ff6f00', 4:'#ffc107', 5:'#9e9e9e' };
-        const LEVEL_ICON  = { 1:'🔴', 2:'🟠', 3:'🟡', 4:'🟢', 5:'⚪' };
-        const lvl = firstUnread.ttas_level;
-        const tClr = (lvl===4||lvl===5) ? '#555' : '#fff';
-        const hasScores = firstUnread.nrs_estimated != null || firstUnread.bsrs_estimated != null;
-        ttasBadgeEl.innerHTML = `
-          <span style="background:${LEVEL_COLOR[lvl]||'#9e9e9e'};color:${tClr};padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:700">${LEVEL_ICON[lvl]||'⚪'} Level ${lvl}｜${firstUnread.ttas_category || ''}${firstUnread.ttas_summary ? '：' + firstUnread.ttas_summary : ''}</span>
-          ${hasScores ? `<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px">
-            ${firstUnread.nrs_estimated != null ? `<span style="font-size:.68rem;background:#fff3e0;color:#e65100;border:1px solid #ffb74d;padding:1px 6px;border-radius:6px">NRS ${firstUnread.nrs_estimated}/10</span>` : ''}
-            ${firstUnread.bsrs_estimated != null ? `<span style="font-size:.68rem;background:#f3e5f5;color:#6a1b9a;border:1px solid #ce93d8;padding:1px 6px;border-radius:6px">BSRS ${firstUnread.bsrs_estimated}/20</span>` : ''}
-            ${firstUnread.pcs_level != null ? `<span style="font-size:.68rem;background:#e8f5e9;color:#2e7d32;border:1px solid #a5d6a7;padding:1px 6px;border-radius:6px">PCS L${firstUnread.pcs_level}</span>` : ''}
-            ${firstUnread.self_harm_detected ? `<span style="font-size:.68rem;background:#ffebee;color:#c62828;border:1px solid #ef9a9a;padding:1px 6px;border-radius:6px;font-weight:700">⚠️ 自傷意念</span>` : ''}
-            ${(firstUnread.urgency_flags||[]).includes('bsrs_attention') ? `<span style="font-size:.68rem;background:#fce4ec;color:#880e4f;border:1px solid #f48fb1;padding:1px 6px;border-radius:6px">心理關注</span>` : ''}
-            ${(firstUnread.urgency_flags||[]).includes('pain_attention') ? `<span style="font-size:.68rem;background:#fff8e1;color:#f57f17;border:1px solid #ffe082;padding:1px 6px;border-radius:6px">疼痛關注</span>` : ''}
-          </div>` : ''}
-          ${firstUnread.ttas_reasoning ? `<div style="margin-top:6px;padding:7px 10px;background:#f0f4ff;border-radius:8px;border-left:3px solid #6c5ce7;font-size:.72rem;color:#444;line-height:1.5">
-            <span style="font-weight:700;color:#6c5ce7">🤖 AI 分析依據：</span>${escHtml(firstUnread.ttas_reasoning)}
-          </div>` : ''}`;
-        ttasBadgeEl.style.display = 'block';
-      }
-    } else {
-      document.getElementById("patientMsgBubble").textContent = "（目前無待回覆訊息）";
-      if (emoBadge) emoBadge.style.display = 'none';
-      const ttasBadgeEl = document.getElementById('doctorTtasBadge');
-      if (ttasBadgeEl) ttasBadgeEl.style.display = 'none';
-    }
+    // 待回覆訊息：最緊急（TTAS 等級最小）的排最前面，同等級較新的在前
+    unreplied.sort((x, y) => (x.ttas_level || 5) - (y.ttas_level || 5));
+    state._doctorUnreplied = unreplied;
 
     // 多訊息選擇器（有 2+ 則不同訊息時顯示，相同文字去重只留最新一則）
     const selectorRow = document.getElementById('msgSelectorRow');
@@ -2437,14 +2452,11 @@ async function openDoctorReply(bed, patientRow) {
       if (dedupUnreplied.length > 1) {
         selectorRow.style.display = 'flex';
         selectorRow.innerHTML = dedupUnreplied.map((m, i) => {
-          const emo = emotionEmoji[m.emotion] || '';
+          const emo = DOCTOR_EMOTION_EMOJI[m.emotion] || '';
           const preview = (m.text || '').slice(0, 12);
-          const isActive = i === 0;
           return `<button onclick="selectDoctorMsg('${m.id}')" id="msgChip_${m.id}"
-            style="padding:5px 12px;border-radius:20px;
-                   border:1.5px solid ${isActive ? '#6c5ce7' : 'rgba(0,0,0,0.12)'};
-                   background:${isActive ? '#6c5ce7' : '#f5f5f5'};
-                   color:${isActive ? 'white' : '#555'};
+            style="padding:5px 12px;border-radius:20px;border:1.5px solid rgba(0,0,0,0.12);
+                   background:#f5f5f5;color:#555;
                    font-size:0.75rem;font-weight:700;cursor:pointer;font-family:inherit;
                    transition:all .15s">
             ${emo} ${escHtml(preview)}…
@@ -2454,6 +2466,7 @@ async function openDoctorReply(bed, patientRow) {
         selectorRow.style.display = 'none';
       }
     }
+    _showDoctorMsg(unreplied[0] || null);
 
     // 歷史留言列表（由舊到新）
     if (histList) {
@@ -2677,42 +2690,9 @@ async function openNurseHistoryModal(bed) {
 
 // ── 選擇要回覆的訊息 ──
 function selectDoctorMsg(msgId) {
-  const msgs = state._doctorMsgsCache || [];
-  const msg = msgs.find(m => String(m.id) === String(msgId));
+  const msg = (state._doctorUnreplied || []).find(m => String(m.id) === String(msgId));
   if (!msg) return;
-  state.currentMsgId = msgId;
-  document.getElementById('patientMsgBubble').textContent = msg.text || `[${msg.emotion}]`;
-  const emoBadge = document.getElementById('patientEmotionBadge');
-  if (emoBadge) {
-    if (msg.emotion) {
-      const emoIcon = emotionEmoji[msg.emotion] || msg.emotion;
-      emoBadge.textContent = `病患心情：${emoIcon} ${msg.emotion}`;
-      emoBadge.style.display = 'inline-flex';
-    } else {
-      emoBadge.style.display = 'none';
-    }
-  }
-  // 更新 TTAS badge
-  const ttasBadgeEl = document.getElementById('doctorTtasBadge');
-  if (ttasBadgeEl) {
-    if (msg.ttas_level) {
-      const LC = { 1:'#e53935', 2:'#ff6f00', 3:'#ffc107', 4:'#9e9e9e' };
-      const LI = { 1:'🔴', 2:'🟠', 3:'🟡', 4:'⚪' };
-      const lvl = msg.ttas_level;
-      ttasBadgeEl.innerHTML = `<span style="background:${LC[lvl]};color:${lvl===3?'#555':'#fff'};padding:3px 10px;border-radius:12px;font-size:.78rem;font-weight:700">${LI[lvl]} Level ${lvl}｜${msg.ttas_category || ''}${msg.ttas_summary ? '：' + msg.ttas_summary : ''}</span>`;
-      ttasBadgeEl.style.display = 'block';
-    } else {
-      ttasBadgeEl.style.display = 'none';
-    }
-  }
-  // 更新 chip 選中樣式
-  document.querySelectorAll('#msgSelectorRow button').forEach(btn => {
-    const active = btn.id === `msgChip_${msgId}`;
-    btn.style.background = active ? '#6c5ce7' : '#f5f5f5';
-    btn.style.color = active ? 'white' : '#555';
-    btn.style.borderColor = active ? '#6c5ce7' : 'rgba(0,0,0,0.12)';
-  });
-  // 清除輸入框
+  _showDoctorMsg(msg);
   const replyTxt = document.getElementById('doctorReplyText');
   if (replyTxt) replyTxt.value = '';
 }
