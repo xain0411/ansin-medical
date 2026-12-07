@@ -99,3 +99,36 @@
 .fx-pick b { font-size: 1.05rem; color: #2c5aa0; }
 .fx-pick span { font-size: .85rem; color: #555; }
 .fx-pick em { font-style: normal; font-size: .78rem; color: #888; }
+
+/* ── 長期情緒追蹤（重點、數字卡、三張小圖）── */
+.mv-top { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 8px; }
+.mv-headline { flex: 1; font-size: .82rem; line-height: 1.55; color: #191919; background: #f6f4fd;
+  border-left: 3px solid #6a4ce2; border-radius: 8px; padding: 7px 10px; }
+.mv-expand { flex-shrink: 0; width: 30px; height: 30px; border-radius: 8px; border: 1px solid #ddd;
+  background: #fff; color: #444; cursor: pointer; font-size: 1rem; }
+.mv-expand:hover { background: #f3f0ff; border-color: #6a4ce2; }
+.mv-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.mv-tile { background: #fff; border: 1px solid #ececec; border-radius: 10px; padding: 7px 9px; }
+.mv-tile-k { font-size: .68rem; color: #666; }
+.mv-tile-v { font-size: 1.25rem; font-weight: 800; color: #191919; line-height: 1.3; }
+.mv-tile-v small { font-size: .68rem; font-weight: 600; color: #666; }
+.mv-tile-s { font-size: .68rem; color: #666; }
+.mv-flag { margin-top: 3px; font-size: .68rem; font-weight: 700; color: #c62828; }
+.mv-panel { position: relative; margin-top: 6px; }
+.mv-panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; font-size: .72rem; color: #666; }
+.mv-panel-head b { color: #191919; font-size: .76rem; }
+.mv-legend { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; }
+.mv-dot, .mv-ring, .mv-tri { display: inline-block; width: 8px; height: 8px; }
+.mv-dot { border-radius: 50%; background: #6a4ce2; }
+.mv-ring { border-radius: 50%; border: 2px solid #6a4ce2; background: #fff; width: 6px; height: 6px; }
+.mv-tri { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-bottom: 9px solid #6a4ce2; }
+.mv-none { position: absolute; left: 0; right: 0; top: 55%; text-align: center; font-size: .72rem; color: #999; pointer-events: none; }
+.mv-note { margin-top: 8px; font-size: .72rem; color: #666; }
+.mv-empty { padding: 24px 8px; text-align: center; }
+.mv-table-wrap { margin-top: 12px; font-size: .78rem; }
+.mv-table-wrap summary { cursor: pointer; color: #444; font-weight: 700; margin-bottom: 6px; }
+.mv-table { width: 100%; border-collapse: collapse; }
+.mv-table th, .mv-table td { text-align: left; padding: 5px 8px; border-bottom: 1px solid #eee; color: #191919; }
+.mv-table th { color: #666; font-weight: 600; background: #fafafa; position: sticky; top: 0; }
+/* 醫師回覆頁左欄：卡片不被 flex 壓縮（左欄本身可捲動） */
+#moodTrackCard { flex-shrink: 0; }

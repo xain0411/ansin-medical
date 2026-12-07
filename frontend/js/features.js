@@ -293,10 +293,9 @@ async function _moodTab(tab) {
   const body = document.getElementById('moodTabBody');
   const pid = state.currentUser?.id || 'patient_503B';
   if (tab === 'chart') {
-    body.innerHTML = `<canvas id="patientMoodCanvas" height="200"></canvas><div id="patientMoodStats"></div>`;
+    body.innerHTML = `<div id="patientMoodViz"></div>`;
     const d = await _get(`/api/mood/${pid}/timeline`);
-    _drawMoodChart('patientMoodCanvas', d, '_patientMoodChart');
-    document.getElementById('patientMoodStats').innerHTML = _moodStatsHtml(d, true);
+    _renderMoodViz('patientMoodViz', d, { forPatient: true, title: '我的心情變化' });
   } else if (tab === 'gad7') {
     const q = await _get('/api/gad7/questions');
     body.innerHTML = `<div class="fx-hint" style="margin-bottom:8px">GAD-7 焦慮量表・${_esc(q.note)}</div>
@@ -338,98 +337,242 @@ async function _moodTab(tab) {
   }
 }
 
-function _moodStatsHtml(d, forPatient) {
+// ════════════════════════════════════════════════════════
+// 長期情緒追蹤：一句重點 + 三個數字卡 + 三張共用時間軸的小圖
+// （GAD-7 0–21、心情 0–100、任意視界 1–5 單位不同，各自一張圖，不共用 y 軸）
+// ════════════════════════════════════════════════════════
+const _MV = { ink: '#191919', muted: '#666666', grid: '#ececec', accent: '#6a4ce2', warn: '#c62828' };
+const _GAD_BANDS = [[0, 4, '極輕微', '#ffffff'], [5, 9, '輕度', '#f7f7f7'],
+                    [10, 14, '中度', '#efefef'], [15, 21, '重度', '#e5e5e5']];
+const _FACES = ['😣', '😟', '😐', '🙂', '😄'];
+const _mvCharts = {};  // 容器 id → Chart 實例陣列
+
+const _ts = (x) => new Date(x).getTime();
+const _fmtTime = (v) => new Date(v).toLocaleString('zh-TW', { month: 'numeric', day: 'numeric',
+  hour: '2-digit', minute: '2-digit', hour12: false });
+
+function _moodLevelText(score) {
+  return score < 40 ? '偏低' : score < 70 ? '普通' : '不錯';
+}
+
+// 一句話重點：讓看的人不用讀圖就知道發生什麼事
+function _moodHeadline(d, forPatient) {
   const parts = [];
-  if (d.gad7_latest) {
-    const g = d.gad7_latest;
-    const flag = !forPatient && g.needs_followup ? '・<span style="color:#c62828;font-weight:800">≥10 分，建議進一步評估</span>' : '';
-    parts.push(`<div class="fx-stat"><b>最近一次 GAD-7</b>${g.score}/21（${g.band}）${flag}</div>`);
+  const g = d.gad7_latest;
+  if (g) parts.push(`焦慮${g.band}（GAD-7 ${g.score} 分）${!forPatient && g.needs_followup ? '，建議進一步評估' : ''}`);
+  const m = d.moods[d.moods.length - 1];
+  if (m) parts.push(`最近心情${_moodLevelText(m.score)}（${m.label}）`);
+  const e = d.vision_effect;
+  if (e) {
+    const c = e.avg_change;
+    parts.push(c > 0 ? `看任意視界後心情平均提升 ${c} 分`
+      : c < 0 ? `看任意視界後心情平均下降 ${-c} 分` : '看任意視界前後心情沒有明顯變化');
+  }
+  return parts.join('；');
+}
+
+function _moodTiles(d, forPatient) {
+  const tiles = [];
+  const g = d.gad7_latest;
+  if (g) {
+    const prev = d.gad7.length > 1 ? d.gad7[d.gad7.length - 2].score : null;
+    const delta = prev == null ? '' : g.score > prev ? `較上次 ↑${g.score - prev}` : g.score < prev ? `較上次 ↓${prev - g.score}` : '與上次相同';
+    tiles.push(`<div class="mv-tile"><div class="mv-tile-k">焦慮（GAD-7）</div>
+      <div class="mv-tile-v">${g.score}<small>/21</small></div>
+      <div class="mv-tile-s">${g.band}${delta ? '・' + delta : ''}</div>
+      ${!forPatient && g.needs_followup ? '<div class="mv-flag">⚠️ ≥10 分，建議評估</div>' : ''}</div>`);
+  }
+  const m = d.moods[d.moods.length - 1];
+  if (m) {
+    const week = d.moods.filter((x) => _ts(x.at) > Date.now() - 7 * 864e5);
+    const avg = week.length ? Math.round(week.reduce((a, x) => a + x.score, 0) / week.length) : null;
+    tiles.push(`<div class="mv-tile"><div class="mv-tile-k">最近心情</div>
+      <div class="mv-tile-v">${m.score}<small>/100</small></div>
+      <div class="mv-tile-s">${_esc(m.label)}${avg != null ? `・7 天平均 ${avg}` : ''}</div></div>`);
   }
   const e = d.vision_effect;
   if (e) {
     const sign = e.avg_change > 0 ? '+' : '';
-    parts.push(`<div class="fx-stat"><b>任意視界前後心情（1-5）</b>
-      ${e.sessions} 次平均 ${e.avg_before} → ${e.avg_after}（${sign}${e.avg_change}），${e.improved} 次變好</div>`);
+    tiles.push(`<div class="mv-tile"><div class="mv-tile-k">任意視界效果</div>
+      <div class="mv-tile-v">${sign}${e.avg_change}<small> 分</small></div>
+      <div class="mv-tile-s">平均 ${e.avg_before} → ${e.avg_after}（${e.sessions} 次）</div></div>`);
   }
-  if (!forPatient) parts.push(`<div class="fx-stat"><b>語音情緒分析</b>${d.voice_consent ? '病患已同意' : '病患未同意'}</div>`);
-  return parts.join('') || '<div class="fx-hint">尚無紀錄。病患可在首頁「心情紀錄」填寫 GAD-7 問卷。</div>';
+  return tiles.join('');
 }
 
-function _drawMoodChart(canvasId, d, holder) {
-  const canvas = document.getElementById(canvasId);
-  if (!canvas || typeof Chart === 'undefined') return;
-  window[holder]?.destroy?.();
-  const t = (x) => new Date(x).getTime();
-  const pts = (arr, y) => arr.map((r) => ({ x: t(r.at), y: y(r) }));
-  const views = d.vision_views.filter((v) => v.after);
-  const xs = [...d.gad7, ...d.moods, ...views].map((r) => t(r.at));
-  // 沒有任何資料時不畫空白座標軸（時間軸會顯示成 1/1），改顯示提示文字
-  let empty = canvas.parentElement.querySelector('.fx-chart-empty');
-  if (!xs.length) {
-    canvas.style.display = 'none';
-    if (!empty) {
-      empty = document.createElement('div');
-      empty.className = 'fx-hint fx-chart-empty';
-      empty.style.cssText = 'padding:28px 8px;text-align:center';
-      empty.textContent = '尚無心情紀錄（填寫 GAD-7、留言或看完任意視界後會出現）';
-      canvas.after(empty);
-    }
-    return;
-  }
-  canvas.style.display = '';
-  empty?.remove();
-  const sameDay = xs.length && (Math.max(...xs) - Math.min(...xs)) < 36 * 3600 * 1000;
-  const fmtX = (v) => sameDay
+// 共用時間軸範圍：三張圖左右對齊，才能上下比較同一時間發生的事
+function _moodRange(d) {
+  const xs = [...d.gad7, ...d.moods, ...d.vision_views.filter((v) => v.after)].map((r) => _ts(r.at));
+  if (!xs.length) return null;
+  let lo = Math.min(...xs), hi = Math.max(...xs);
+  const pad = Math.max((hi - lo) * 0.06, 3600e3);
+  lo -= pad; hi += pad;
+  const sameDay = hi - lo < 36 * 3600e3;
+  const fmt = (v) => sameDay
     ? new Date(v).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })
     : new Date(v).toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric' });
-  window[holder] = new Chart(canvas, {
-    data: {
-      datasets: [
-        { type: 'line', label: 'GAD-7 焦慮（0-21）', yAxisID: 'h', data: pts(d.gad7, (r) => r.score),
-          borderColor: '#e53935', backgroundColor: '#e53935', tension: 0.3 },
-        { type: 'scatter', label: '留言/語音心情（0-100）', yAxisID: 'm',
-          data: pts(d.moods, (r) => r.score), backgroundColor: '#38b27a',
-          pointStyle: d.moods.map((r) => (r.source === 'voice' ? 'triangle' : 'circle')), pointRadius: 5 },
-        // 實心菱形：'star' 只畫線條不填色，會變成看不見的淡灰色；clip:false 讓 0 與 100 分的點不被邊緣切掉
-        { type: 'scatter', label: '看完任意視界（1-5 → 0-100）', yAxisID: 'm',
-          data: views.map((v) => ({ x: t(v.at), y: (v.after - 1) * 25, before: v.before, after: v.after })),
-          backgroundColor: '#8e7cc3', borderColor: '#5e4b9c', borderWidth: 1.5,
-          pointStyle: 'rectRot', pointRadius: 7, pointHoverRadius: 9, clip: false },
-      ],
+  return { lo, hi, fmt };
+}
+
+function _baseOptions(range, showX, yOpts, tooltipLabel) {
+  return {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    layout: { padding: { top: 6, right: 6 } },
+    interaction: { mode: 'nearest', intersect: false, axis: 'x' },
+    plugins: {
+      legend: { display: false },
+      tooltip: { displayColors: false, callbacks: {
+        title: (it) => _fmtTime(it[0].parsed.x), label: tooltipLabel } },
     },
-    options: {
-      responsive: true,
-      plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } },
-                 tooltip: { callbacks: {
-                   title: (it) => new Date(it[0].parsed.x).toLocaleString('zh-TW'),
-                   label: (it) => {
-                     const r = it.raw;
-                     if (r.after == null) return `${it.dataset.label}：${it.parsed.y}`;
-                     return `看完任意視界：${r.before != null ? r.before + ' → ' : ''}${r.after}（1-5）`;
-                   } } } },
-      layout: { padding: { top: 8, bottom: 4 } },
-      scales: {
-        x: { type: 'linear', ticks: { maxTicksLimit: 6, font: { size: 9 },
-             callback: fmtX } },
-        h: { position: 'left', min: 0, max: 21, title: { display: true, text: 'GAD-7' } },
-        m: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false },
-             title: { display: true, text: '心情' } },
-      },
+    scales: {
+      x: { type: 'linear', min: range.lo, max: range.hi, grid: { color: _MV.grid },
+           ticks: { display: showX, maxTicksLimit: 5, color: _MV.muted, font: { size: 10 }, callback: range.fmt } },
+      y: { grid: { color: _MV.grid }, ticks: { color: _MV.muted, font: { size: 10 } }, ...yOpts },
     },
-  });
+  };
+}
+
+// GAD-7 嚴重度區間底色＋右側文字
+const _gadBandsPlugin = {
+  id: 'gadBands',
+  beforeDatasetsDraw(chart) {
+    const { ctx, chartArea: a, scales: { y } } = chart;
+    ctx.save();
+    for (const [lo, hi, name, fill] of _GAD_BANDS) {
+      const top = y.getPixelForValue(hi + 0.5 > 21 ? 21 : hi + 0.5), bot = y.getPixelForValue(lo === 0 ? 0 : lo - 0.5);
+      ctx.fillStyle = fill; ctx.fillRect(a.left, top, a.right - a.left, bot - top);
+      if (bot - top > 11) {
+        ctx.fillStyle = _MV.muted; ctx.font = '10px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(name, a.right - 4, (top + bot) / 2);
+      }
+    }
+    ctx.restore();
+  },
+};
+
+// 任意視界：每次一條「進入前 → 看完」的線段（啞鈴圖）
+const _dumbbellPlugin = {
+  id: 'dumbbell',
+  beforeDatasetsDraw(chart) {
+    const { ctx, scales: { x, y } } = chart;
+    ctx.save(); ctx.strokeStyle = _MV.accent; ctx.lineWidth = 2;
+    for (const p of chart.data.datasets[1].data) {
+      if (p.before == null) continue;
+      ctx.beginPath();
+      ctx.moveTo(x.getPixelForValue(p.x), y.getPixelForValue(p.before));
+      ctx.lineTo(x.getPixelForValue(p.x), y.getPixelForValue(p.y));
+      ctx.stroke();
+    }
+    ctx.restore();
+  },
+};
+
+function _renderMoodViz(containerId, d, { forPatient = false, large = false, expandable = true, title = '' } = {}) {
+  const box = document.getElementById(containerId);
+  if (!box) return;
+  (_mvCharts[containerId] || []).forEach((c) => c.destroy());
+  _mvCharts[containerId] = [];
+  const range = _moodRange(d);
+  const consent = forPatient ? '' : `<div class="mv-note">語音情緒分析：${d.voice_consent ? '病患已同意' : '病患未同意'}</div>`;
+  if (!range) {
+    box.innerHTML = `<div class="fx-hint mv-empty">尚無心情紀錄（填寫 GAD-7、留言或看完任意視界後會出現）</div>${consent}`;
+    return;
+  }
+  const h = large ? 150 : 92;
+  const panel = (key, name, unit, legend) => `
+    <div class="mv-panel"><div class="mv-panel-head"><b>${name}</b><span>${unit}</span>${legend || ''}</div>
+      <div style="position:relative;height:${h}px"><canvas data-mv="${key}"></canvas></div></div>`;
+  box.innerHTML = `
+    <div class="mv-top">
+      <div class="mv-headline">${_esc(_moodHeadline(d, forPatient))}</div>
+      ${expandable ? '<button class="mv-expand" title="放大檢視" aria-label="放大檢視">⤢</button>' : ''}
+    </div>
+    <div class="mv-tiles">${_moodTiles(d, forPatient)}</div>
+    ${panel('gad', '焦慮 GAD-7', '0–21 分，越高越焦慮')}
+    ${panel('mood', '留言／語音心情', '0–100 分，越高越好',
+      '<span class="mv-legend"><i class="mv-dot"></i>留言 <i class="mv-tri"></i>語音</span>')}
+    ${panel('vision', '任意視界前後心情', '1–5 分',
+      '<span class="mv-legend"><i class="mv-ring"></i>進入前 <i class="mv-dot"></i>看完</span>')}
+    ${consent}`;
+  box.querySelector('.mv-expand')?.addEventListener('click', () => _openMoodExpand(d, forPatient, title));
+
+  const cv = (k) => box.querySelector(`canvas[data-mv="${k}"]`);
+  const charts = _mvCharts[containerId];
+  const point = { pointRadius: 5, pointHoverRadius: 7, pointBorderColor: '#fff', pointBorderWidth: 1.5, pointHitRadius: 10 };
+
+  charts.push(new Chart(cv('gad'), {
+    type: 'line', plugins: [_gadBandsPlugin],
+    data: { datasets: [{ data: d.gad7.map((g) => ({ x: _ts(g.at), y: g.score })),
+      borderColor: _MV.accent, backgroundColor: _MV.accent, borderWidth: 2, tension: 0, ...point }] },
+    options: _baseOptions(range, false, { min: 0, max: 21, ticks: { stepSize: 5, color: _MV.muted, font: { size: 10 } } },
+      (it) => `GAD-7 ${it.parsed.y} 分（${_GAD_BANDS.find((b) => it.parsed.y <= b[1])[2]}）`),
+  }));
+  if (!d.gad7.length) cv('gad').closest('.mv-panel').insertAdjacentHTML('beforeend', '<div class="mv-none">尚未填寫 GAD-7</div>');
+
+  charts.push(new Chart(cv('mood'), {
+    type: 'line',
+    data: { datasets: [{ data: d.moods.map((m) => ({ x: _ts(m.at), y: m.score, label: m.label, source: m.source })),
+      borderColor: _MV.accent, backgroundColor: _MV.accent, borderWidth: 2, tension: 0, ...point,
+      pointStyle: d.moods.map((m) => (m.source === 'voice' ? 'triangle' : 'circle')),
+      pointRadius: d.moods.map((m) => (m.source === 'voice' ? 7 : 5)) }] },
+    options: _baseOptions(range, false, { min: 0, max: 100, ticks: { stepSize: 50, color: _MV.muted, font: { size: 10 } } },
+      (it) => `${it.raw.source === 'voice' ? '語音' : '留言'}：${it.parsed.y} 分（${it.raw.label}）`),
+  }));
+  if (!d.moods.length) cv('mood').closest('.mv-panel').insertAdjacentHTML('beforeend', '<div class="mv-none">尚無留言或語音心情</div>');
+
+  const views = d.vision_views.filter((v) => v.after);
+  charts.push(new Chart(cv('vision'), {
+    type: 'scatter', plugins: [_dumbbellPlugin],
+    data: { datasets: [
+      { data: views.filter((v) => v.before).map((v) => ({ x: _ts(v.at), y: v.before })),
+        backgroundColor: '#fff', borderColor: _MV.accent, borderWidth: 2, pointRadius: 6, pointHoverRadius: 8, pointHitRadius: 10 },
+      { data: views.map((v) => ({ x: _ts(v.at), y: v.after, before: v.before })),
+        backgroundColor: _MV.accent, borderColor: '#fff', borderWidth: 1.5, pointRadius: 7, pointHoverRadius: 9, pointHitRadius: 10 },
+    ] },
+    options: (() => {
+      const o = _baseOptions(range, true, { min: 0.5, max: 5.5,
+        afterBuildTicks: (ax) => { ax.ticks = [1, 3, 5].map((v) => ({ value: v })); },
+        ticks: { color: _MV.muted, font: { size: 12 }, callback: (v) => _FACES[v - 1] || '' } },
+        (it) => {
+          const p = it.raw;
+          if (it.datasetIndex === 0) return `進入前 ${p.y}`;
+          return p.before != null ? `進入前 ${p.before} → 看完 ${p.y}（${p.y - p.before >= 0 ? '+' : ''}${p.y - p.before}）` : `看完 ${p.y}（進入前略過）`;
+        });
+      o.interaction = { mode: 'nearest', intersect: false };
+      return o;
+    })(),
+  }));
+  if (!views.length) cv('vision').closest('.mv-panel').insertAdjacentHTML('beforeend', '<div class="mv-none">尚未使用任意視界</div>');
+}
+
+// 放大檢視：較大的圖＋資料明細表
+function _openMoodExpand(d, forPatient, title) {
+  const rows = [
+    ...d.gad7.map((g) => [g.at, '焦慮 GAD-7', `${g.score}/21`, _GAD_BANDS.find((b) => g.score <= b[1])[2]]),
+    ...d.moods.map((m) => [m.at, m.source === 'voice' ? '語音心情' : '留言心情', `${m.score}/100`, m.label]),
+    ...d.vision_views.filter((v) => v.after).map((v) => [v.at, '任意視界', v.before != null ? `${v.before} → ${v.after}` : `看完 ${v.after}`,
+      v.before != null ? (v.after > v.before ? '變好' : v.after < v.before ? '變差' : '不變') : '進入前略過']),
+  ].sort((a, b) => _ts(b[0]) - _ts(a[0]));
+  _modal('moodExpand', '🧠 長期心理追蹤', title || '住院期間的心理變化',
+    'linear-gradient(135deg,#7c6bc4,#5b4ba8)', `
+      <div id="moodExpandViz"></div>
+      <details class="mv-table-wrap" open><summary>資料明細（${rows.length} 筆，新到舊）</summary>
+        <table class="mv-table"><thead><tr><th>時間</th><th>項目</th><th>分數</th><th>說明</th></tr></thead>
+        <tbody>${rows.map((r) => `<tr><td>${_fmtTime(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td>${_esc(r[3] || '')}</td></tr>`).join('')}</tbody></table>
+      </details>`, 860);
+  _renderMoodViz('moodExpandViz', d, { forPatient, large: true, expandable: false });
 }
 
 // 醫師端「長期心理追蹤」卡片（掛在病患回覆頁左欄）
 async function renderMoodTracking(bed) {
-  const card = document.getElementById('moodTrackCard');
-  if (!card) return;
-  card.querySelector('#moodTrackStats').innerHTML = '<div class="fx-hint">載入中…</div>';
+  const box = document.getElementById('moodTrackViz');
+  if (!box) return;
+  box.innerHTML = '<div class="fx-hint">載入中…</div>';
   try {
     const d = await _get(`/api/mood/by-bed/${encodeURIComponent(bed)}/timeline`);
-    _drawMoodChart('moodTrackCanvas', d, '_doctorMoodChart');
-    card.querySelector('#moodTrackStats').innerHTML = _moodStatsHtml(d, false);
+    _renderMoodViz('moodTrackViz', d, { forPatient: false, title: `${d.patient_name || ''}（${bed} 床）` });
   } catch (e) {
-    card.querySelector('#moodTrackStats').innerHTML = `<div class="fx-hint">無法載入：${_esc(e.message)}</div>`;
+    box.innerHTML = `<div class="fx-hint">無法載入：${_esc(e.message)}</div>`;
   }
 }
 

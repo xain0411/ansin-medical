@@ -8,7 +8,7 @@
   <title>以病患為中心的智慧住院助理系統</title>
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/css/style.css?v=26">
-  <link rel="stylesheet" href="/static/css/features.css?v=2" />
+  <link rel="stylesheet" href="/static/css/features.css?v=4" />
 </head>
 
 <body>
@@ -801,8 +801,7 @@
         <!-- 長期心理追蹤（GAD-7、留言/語音情緒、任意視界前後） -->
         <div class="rp-chart-section" id="moodTrackCard">
           <div class="rp-section-title"><span>🧠 長期心理追蹤</span></div>
-          <canvas id="moodTrackCanvas" height="170"></canvas>
-          <div id="moodTrackStats"></div>
+          <div id="moodTrackViz"></div>
         </div>
 
 
@@ -1705,7 +1704,7 @@
 
   <script src="/static/js/api.js?v=2"></script>
   <script src="/static/js/app.js?v=26"></script>
-  <script src="/static/js/features.js?v=7"></script>
+  <script src="/static/js/features.js?v=10"></script>
 
   <!-- Google Maps JavaScript API（金鑰由後端從 .env 的 GOOGLE_MAPS_API_KEY 提供）-->
   <script>
