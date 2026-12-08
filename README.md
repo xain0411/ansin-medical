@@ -115,6 +115,7 @@ uv run uvicorn backend.main:app --reload --port 8001
 
 </details>
 
+- 部署到伺服器並用 ngrok 公開成網站：見 [DEPLOY.md](DEPLOY.md)。
 - API 文件：系統啟動後打開 <http://localhost:8001/docs>
 - 後端：`backend/`（FastAPI）；`routers/` 依功能分檔，`llm.py` 為所有 AI 呼叫的入口。
 - 前端：`frontend/`（原生 HTML / CSS / JavaScript，無需建置）。

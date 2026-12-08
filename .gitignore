@@ -26,3 +26,6 @@ Thumbs.db
 # 文件與原始資料（不進版控）
 企畫書_安心醫伴新視界.pdf
 病患的公開資料集.txt
+
+# ngrok 密碼設定（含密碼，不進版控）
+ngrok-policy.yml
