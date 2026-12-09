@@ -1,8 +1,0 @@
-# ngrok 流量規則：複製成 ngrok-policy.yml 後修改帳號密碼（ngrok-policy.yml 不會進 git）
-# 開啟網站時瀏覽器會先跳出帳號密碼視窗，避免陌生人使用 AI 功能消耗你的 OpenAI 額度
-on_http_request:
-  - actions:
-      - type: basic-auth
-        config:
-          credentials:
-            - demo:change-this-password   # 格式：帳號:密碼（請用英數字）
