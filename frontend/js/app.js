@@ -2173,9 +2173,7 @@ function renderPendingList(pending, done, stats) {
     const la = a.latest_ttas_level || 3;
     const lb = b.latest_ttas_level || 3;
     if (la !== lb) return la - lb;
-    const ta = a.timestamp ? new Date(a.timestamp.replace(/\//g, '-')) : 0;
-    const tb = b.timestamp ? new Date(b.timestamp.replace(/\//g, '-')) : 0;
-    return ta - tb;
+    return tsMs(a.timestamp) - tsMs(b.timestamp);
   });
 
   // 更新 TTAS 計數
@@ -2471,7 +2469,7 @@ async function openDoctorReply(bed, patientRow) {
     // 歷史留言列表（由舊到新）
     if (histList) {
       const sorted = [...msgs].sort((a, b) =>
-        new Date(a.timestamp.replace(/\//g,'-')) - new Date(b.timestamp.replace(/\//g,'-'))
+        tsMs(a.timestamp) - tsMs(b.timestamp)
       );
       state._doctorMsgsCache = sorted;  // 快取完整資料供展開 Modal 使用
       // 更新按鈕 meta
@@ -2513,8 +2511,8 @@ function openHistoryModal() {
     if (!msgs.length) {
       list.innerHTML = '<div style="text-align:center;padding:32px;color:#aaa;font-size:0.85rem">尚無對話紀錄</div>';
     } else {
-      // 最近 5 則（已按時間由舊到新排序，取最後 5 筆）
-      const recent = msgs.slice(-5);
+      // 全部訊息，由舊到新；開啟時捲到最下面（最新），往上捲看更早的
+      const recent = msgs;
       list.innerHTML = recent.map((m, i) => {
         const icon = emotionEmoji[m.emotion] || '';
         const lvl = m.ttas_level;
@@ -2584,6 +2582,7 @@ function openHistoryModal() {
 
   overlay.style.display = 'block';
   modal.style.display   = 'flex';
+  if (list) list.scrollTop = list.scrollHeight;  // 先看到最新的
 }
 
 function closeHistoryModal() {
@@ -2607,7 +2606,7 @@ async function openNurseHistoryModal(bed) {
   try {
     const data = await api.getPatientByBed(bed);
     const msgs = (data.messages || []).sort((a, b) =>
-      new Date(a.timestamp.replace(/\//g,'-')) - new Date(b.timestamp.replace(/\//g,'-'))
+      tsMs(a.timestamp) - tsMs(b.timestamp)
     );
     const total  = msgs.length;
     const unread = msgs.filter(m => !m.replied && !m.doctor_done).length;
@@ -2617,7 +2616,7 @@ async function openNurseHistoryModal(bed) {
     const LVLICON  = {1:'🔴',2:'🟠',3:'🟡',4:'🟢',5:'⚪'};
     const LVLNAME  = {1:'復甦急救',2:'危急',3:'緊急',4:'次緊急',5:'非緊急'};
     const emotionEmoji = { '開心':'😊','難過':'😟','焦慮':'😰','有問題':'🤔' };
-    const recent = msgs.slice(-5);
+    const recent = msgs;  // 全部訊息，由舊到新；開啟時捲到最下面（最新）
 
     if (list) {
       list.innerHTML = recent.length ? recent.map((m, i) => {
@@ -2682,6 +2681,7 @@ async function openNurseHistoryModal(bed) {
           </div>`;
       }).join('')
       : '<div style="text-align:center;padding:32px;color:#aaa;font-size:.85rem">尚無對話紀錄</div>';
+      list.scrollTop = list.scrollHeight;  // 先看到最新的
     }
   } catch {
     if (list) list.innerHTML = '<div style="text-align:center;padding:24px;color:#e53935;font-size:.85rem">載入失敗</div>';
@@ -5164,6 +5164,12 @@ function startCrowdNotifPoll() {
   loadNotifications(uid);
   clearInterval(_notifPollTimer);
   _notifPollTimer = setInterval(() => loadNotifications(uid), 30000);
+}
+
+// 「2026/12/9 08:05」→ 毫秒；不依賴瀏覽器解析非標準日期字串（Safari 會失敗）
+function tsMs(ts) {
+  const m = /^(\d{4})\/(\d{1,2})\/(\d{1,2})(?: (\d{1,2}):(\d{2}))?/.exec(ts || '');
+  return m ? new Date(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0)).getTime() : 0;
 }
 
 function escHtml(str) {

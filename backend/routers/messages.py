@@ -155,7 +155,7 @@ def get_patient_messages(patient_id: str):
     except Exception:
         import fake_db as fdb
         msgs = [m for m in fdb.MESSAGES if m["patient_id"] == patient_id]
-        msgs = sorted(msgs, key=lambda x: x["timestamp"], reverse=True)
+        msgs = sorted(msgs, key=lambda x: state.ts_key(x["timestamp"]), reverse=True)
     return {"messages": msgs}
 
 
@@ -308,7 +308,7 @@ def get_nurse_messages(hospital: Optional[str] = None):
         msgs = [m for m in msgs if hosp.get(m.get("patient_id", "")) == hospital]
         done = [m for m in done if hosp.get(m.get("patient_id", "")) == hospital]
     lvl = lambda x: x.get("ttas_level") if x.get("ttas_level") is not None else 4
-    return {"messages": sorted(msgs, key=lambda x: (lvl(x), x.get("timestamp") or "")), "done": done}
+    return {"messages": sorted(msgs, key=lambda x: (lvl(x), state.ts_key(x.get("timestamp")))), "done": done}
 
 
 @router.post("/api/nurse/seen")
@@ -331,7 +331,7 @@ def get_message_history(bed: str, limit: int = 5):
     except Exception:
         import fake_db as fdb
         msgs = sorted([m for m in fdb.MESSAGES if m.get("bed") == bed],
-                      key=lambda m: m.get("timestamp", ""))
+                      key=lambda m: state.ts_key(m.get("timestamp")))
     recent = msgs[-limit:]
     return {"messages": [
         {"text": m.get("text", m.get("content", "")),
@@ -458,7 +458,7 @@ def get_patient_by_bed(bed: str):
     except Exception:
         import fake_db as fdb
         msgs = sorted([m for m in fdb.MESSAGES if m["bed"] == bed],
-                      key=lambda x: x["timestamp"], reverse=True)
+                      key=lambda x: state.ts_key(x["timestamp"]))
     return {"bed": bed, "messages": msgs}
 
 
@@ -472,7 +472,7 @@ def get_emotion_chart(bed: str):
     except Exception:
         import fake_db as fdb
         msgs = sorted([m for m in fdb.MESSAGES if m["bed"] == bed],
-                      key=lambda x: x.get("timestamp", ""))
+                      key=lambda x: state.ts_key(x.get("timestamp")))
     points = [{"date": m.get("timestamp", ""), "emotion": m.get("emotion", ""),
                "score": _EMOTION_SCORE.get(m.get("emotion", ""), 3),
                "replied": m.get("replied", False),

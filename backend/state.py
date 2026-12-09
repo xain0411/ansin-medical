@@ -38,11 +38,16 @@ def seed_from_fake_db():
         print(f"[STATE] seed_from_fake_db 失敗：{e}")
 
 
-def _ts(m: dict) -> datetime:
+def ts_key(ts: str | None) -> datetime:
+    """把「2026/12/9 08:05」轉成時間，供排序用（文字直接比會把 12/10 排在 12/9 前面）。"""
     try:
-        return datetime.strptime(m.get("timestamp") or "", "%Y/%m/%d %H:%M")
+        return datetime.strptime(ts or "", "%Y/%m/%d %H:%M")
     except ValueError:
         return datetime.min
+
+
+def _ts(m: dict) -> datetime:
+    return ts_key(m.get("timestamp"))
 
 
 def doctor_lists(role: str, doctor_id: str | None = None) -> tuple[list, list]:

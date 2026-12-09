@@ -397,11 +397,18 @@ def _row_to_message(row, cols) -> dict:
     return result
 
 
+# messages.timestamp 存成「2026/12/9 08:05」這種不補零的文字，直接排序會把 12/10 排在 12/9 前面，
+# 所以排序時先轉成真正的時間；格式不符的放最前面，同時間再依 id。
+def _msg_time(col: str = "timestamp") -> str:
+    return (f"(CASE WHEN {col} ~ '^\\d{{4}}/\\d{{1,2}}/\\d{{1,2}} \\d{{1,2}}:\\d{{2}}$' "
+            f"THEN to_timestamp({col}, 'YYYY/MM/DD HH24:MI') END)")
+
+
 def get_messages_by_patient(patient_id: str) -> list:
     with get_conn() as conn:
         cur = conn.cursor()
         cur.execute(
-            "SELECT * FROM messages WHERE patient_id=%s ORDER BY timestamp DESC",
+            f"SELECT * FROM messages WHERE patient_id=%s ORDER BY {_msg_time()} DESC NULLS LAST, id DESC",
             (patient_id,),
         )
         cols = [d[0] for d in cur.description]
@@ -411,7 +418,7 @@ def get_messages_by_patient(patient_id: str) -> list:
 def get_messages_by_bed(bed: str) -> list:
     with get_conn() as conn:
         cur = conn.cursor()
-        cur.execute("SELECT * FROM messages WHERE bed=%s ORDER BY timestamp", (bed,))
+        cur.execute(f"SELECT * FROM messages WHERE bed=%s ORDER BY {_msg_time()} NULLS FIRST, id", (bed,))
         cols = [d[0] for d in cur.description]
         return [_row_to_message(r, cols) for r in cur.fetchall()]
 
@@ -478,7 +485,7 @@ def update_message_extra(msg_id: int, **kwargs):
 def get_queue(queue_type: str, processed: bool = False, limit: int = 200) -> list:
     """取得佇列項目，並 JOIN messages 取得完整訊息資料。
     processed=False：待處理（依急迫度排序）；True：已處理（最近處理的在前）。"""
-    order = "q.id DESC" if processed else "m.ttas_level, m.timestamp"
+    order = "q.id DESC" if processed else f"m.ttas_level, {_msg_time('m.timestamp')} NULLS FIRST, m.id"
     with get_conn() as conn:
         cur = conn.cursor()
         cur.execute(
