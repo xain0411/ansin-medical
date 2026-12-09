@@ -1,16 +1,14 @@
 # 啟動整套系統：docker compose up -d --build   → 開啟 http://localhost:8001
-# 公開到網路（ngrok）：docker compose --profile public up -d --build   （設定見 DEPLOY.md）
 # 只啟動資料庫（本機用 uv 跑後端時）：docker compose up -d db
 services:
   db:
     image: postgres:16-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_DB: ansin
       POSTGRES_USER: ansin
       POSTGRES_PASSWORD: ansin_dev
     ports:
-      - "127.0.0.1:5432:5432"   # 只開放給本機，伺服器上外部連不到資料庫
+      - "127.0.0.1:${DB_PORT:-5432}:5432"   # 只允許本機連線（本機用 uv 開發時使用）
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +18,6 @@ services:
 
   backend:
     build: .
-    restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
@@ -30,28 +27,10 @@ services:
     environment:
       DATABASE_URL: postgresql://ansin:ansin_dev@db:5432/ansin
     ports:
-      - "127.0.0.1:${APP_PORT:-8001}:8001"   # 只開放給本機；對外由 ngrok 轉發
+      - "127.0.0.1:${APP_PORT:-8001}:8001"  # 只允許本機連線；對外請用 ngrok 或 SSH 通道
     volumes:
       - ./backend/uploads:/app/backend/uploads   # 志工上傳的影片
       - model_cache:/models                       # CLIP/CLAP 模型（約 2.8 GB，只下載一次）
-
-  # 用 ngrok 公開成網站（只有加上 --profile public 才會啟動）
-  ngrok:
-    image: ngrok/ngrok:latest
-    profiles: ["public"]
-    restart: unless-stopped
-    depends_on:
-      - backend
-    environment:
-      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}   # 在 .env 設定
-    command:
-      - http
-      - backend:8001
-      - --url=${NGROK_URL:-}                   # 在 .env 設定（ngrok 保留的網域）
-      - --traffic-policy-file=/etc/ngrok/policy.yml
-      - --log=stdout                           # 讓 docker compose logs 看得到連線狀態
-    volumes:
-      - ./ngrok-policy.yml:/etc/ngrok/policy.yml:ro
 
 volumes:
   postgres_data:
