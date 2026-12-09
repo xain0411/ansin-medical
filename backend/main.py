@@ -1,5 +1,5 @@
-# uv run uvicorn backend.main:app --reload --port 8001
-# uv run uvicorn backend.main:app --reload --port 8001 --host 0.0.0.0
+# uv run uvicorn backend.main:app --reload --port 18001
+# uv run uvicorn backend.main:app --reload --port 18001 --host 0.0.0.0
 
 """backend/main.py — FastAPI 進入點（精簡版）"""
 import asyncio

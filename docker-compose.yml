@@ -1,4 +1,4 @@
-# 啟動整套系統：docker compose up -d --build   → 開啟 http://localhost:8001
+# 啟動整套系統：docker compose up -d --build   → 開啟 http://localhost:18001
 # 只啟動資料庫（本機用 uv 跑後端時）：docker compose up -d db
 services:
   db:
@@ -27,7 +27,7 @@ services:
     environment:
       DATABASE_URL: postgresql://ansin:ansin_dev@db:5432/ansin
     ports:
-      - "127.0.0.1:${APP_PORT:-8001}:8001"  # 只允許本機連線；對外請用 ngrok 或 SSH 通道
+      - "127.0.0.1:${APP_PORT:-18001}:8001"  # 只允許本機連線；對外請用 ngrok 或 SSH 通道（容器內固定 8001）
     volumes:
       - ./backend/uploads:/app/backend/uploads   # 志工上傳的影片
       - model_cache:/models                       # CLIP/CLAP 模型（約 2.8 GB，只下載一次）

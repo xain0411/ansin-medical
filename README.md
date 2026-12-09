@@ -37,7 +37,7 @@
 - **Google 地圖**：<https://console.cloud.google.com/>
   1. 建立專案並綁定付款方式（有每月免費額度）。
   2. 在「API 和服務 → 程式庫」啟用 **Maps JavaScript API** 與 **Places API (New)**。
-  3. 在「憑證」建立 API 金鑰，「應用程式限制」選「網站」，加入 `http://localhost:8001/*`。
+  3. 在「憑證」建立 API 金鑰，「應用程式限制」選「網站」，加入 `http://localhost:18001/*`。
 - **Windy**：<https://api.windy.com/keys>（選填）。
 
 </details>
@@ -54,7 +54,7 @@ docker compose up -d --build
 
 ### 4. 開始使用
 
-瀏覽器打開 **<http://localhost:8001>**，選擇身分即可，不需要密碼。
+瀏覽器打開 **<http://localhost:18001>**，選擇身分即可，不需要密碼。
 
 ---
 
@@ -90,10 +90,10 @@ docker compose down -v           # 關閉並清空資料，下次啟動恢復成
 | 狀況 | 解決方法 |
 |------|---------|
 | `docker: command not found` 或 `Cannot connect to the Docker daemon` | Docker Desktop 沒有安裝或沒有打開 |
-| `port is already allocated`（8001 或 5432） | 有其他程式占用該 port。在 `.env` 加上 `APP_PORT=8002`（網址改為 `localhost:8002`）或 `DB_PORT=5435`，再重新啟動 |
+| `port is already allocated`（18001 或 5432） | 有其他程式占用該 port。在 `.env` 加上 `APP_PORT=18002`（網址改為 `localhost:18002`）或 `DB_PORT=5435`，再重新啟動 |
 | 網頁打不開或很慢 | 剛啟動時後端需要約 30 秒；第一次啟動後的幾分鐘仍在背景下載 AI 模型，畫面可能較慢。稍等後重新整理，或用 `docker compose logs -f backend` 查看 |
 | AI 回覆「暫時無法使用」 | `OPENAI_API_KEY` 沒填、填錯或額度不足；修改後重新建立容器（見上方） |
-| 地圖出現「For development purposes only」或「尚未設定 Google 地圖金鑰」 | Google 地圖金鑰沒填，或金鑰的網站限制沒有加入 `http://localhost:8001/*` |
+| 地圖出現「For development purposes only」或「尚未設定 Google 地圖金鑰」 | Google 地圖金鑰沒填，或金鑰的網站限制沒有加入 `http://localhost:18001/*` |
 | 志工上傳影片後第一次檢查很慢 | AI 影像模型第一次載入中，之後就會變快 |
 
 ---
@@ -108,14 +108,14 @@ docker compose down -v           # 關閉並清空資料，下次啟動恢復成
 ```bash
 uv sync                      # 安裝套件（第一次）
 docker compose up -d db      # 只啟動資料庫
-uv run uvicorn backend.main:app --reload --port 8001
+uv run uvicorn backend.main:app --reload --port 18001
 ```
 
 本機執行時 `.env` 需要加上 `DATABASE_URL=postgresql://ansin:ansin_dev@localhost:5432/ansin`。
 
 </details>
 
-- API 文件：系統啟動後打開 <http://localhost:8001/docs>
+- API 文件：系統啟動後打開 <http://localhost:18001/docs>
 - 後端：`backend/`（FastAPI）；`routers/` 依功能分檔，`llm.py` 為所有 AI 呼叫的入口。
 - 前端：`frontend/`（原生 HTML / CSS / JavaScript，無需建置）。
 - 資料庫：PostgreSQL 16；第一次啟動時自動建表並載入 `backend/fake_db.py` 的示範資料。
