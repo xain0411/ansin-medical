@@ -20,9 +20,23 @@
 
 > Windows 第一次安裝時若提示要啟用 WSL 2，照指示安裝並重新開機。
 
-### 2. 設定金鑰
+### 2. 下載程式
 
-在專案資料夾中，把 `.env.example` 複製一份並改名為 `.env`，填入金鑰：
+**demo 版放在 `demo` 分支**（GitHub 預設顯示的 `main` 是舊版）。擇一：
+
+- 用 git：`git clone -b demo https://github.com/xain0411/ansin-medical.git`
+- 不用 git：在 GitHub 頁面左上角把分支切到 **demo**，再按 **Code → Download ZIP**，下載後解壓縮。
+
+### 3. 設定金鑰
+
+在專案資料夾開啟終端機（Windows 用 PowerShell，見下方說明），建立 `.env` 並打開編輯：
+
+```bash
+cp .env.example .env
+notepad .env        # Windows；macOS 用 open -e .env，Linux 用 nano .env
+```
+
+在 `=` 後面填入金鑰後存檔：
 
 | 金鑰 | 用途 | 沒填會怎樣 |
 |------|------|-----------|
@@ -42,9 +56,9 @@
 
 </details>
 
-### 3. 啟動
+### 4. 啟動
 
-在專案資料夾開啟終端機（Windows 用 PowerShell），執行：
+在同一個終端機執行：
 
 ```bash
 docker compose up -d --build
@@ -52,9 +66,21 @@ docker compose up -d --build
 
 第一次會下載並建置，約 **10–20 分鐘**，需要約 **5 GB** 磁碟空間（含 AI 影像模型 2.8 GB）。之後再啟動只要幾秒。
 
-### 4. 開始使用
+### 5. 開始使用
 
 瀏覽器打開 **<http://localhost:18001>**，選擇身分即可，不需要密碼。
+
+<details>
+<summary>Windows 使用者注意事項</summary>
+
+- **在資料夾開啟 PowerShell**：用檔案總管進入專案資料夾，在空白處按住 Shift 再按滑鼠右鍵，選「在終端機中開啟」或「在此處開啟 PowerShell 視窗」。
+- **`.env` 不要用檔案總管改名建立**：Windows 預設隱藏副檔名，存檔後常變成 `.env.txt`，系統會讀不到金鑰。請用上面的 `cp` 指令建立。
+  確認檔名：在 PowerShell 執行 `dir -Force .env*`，要看到 `.env` 而不是 `.env.txt`。
+- **Docker Desktop 顯示需要虛擬化（Virtualization）**：重開機進入 BIOS/UEFI，開啟 Intel VT-x 或 AMD SVM，再重新啟動 Docker Desktop。
+- **啟動時出現 `access a socket in a way forbidden by its access permissions`**：Windows 保留了這個 port。
+  在 `.env` 加一行 `APP_PORT=28001`（網址改為 `localhost:28001`），再執行一次啟動指令。
+
+</details>
 
 ---
 
